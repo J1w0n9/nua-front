@@ -14,13 +14,13 @@ export const COLORS = { background: '#02B6EF', ink: '#143A9F' };
 export const SCREENS = ['손님 도착', '손님 맞이', '주문 받기', '주문서 열기', '주문 확인', '진열대로', '진열대 도착', '조개 고르기', '조개 담기', '주문 수량 완성', '많이 담았어요', '계산대로', '건네주기', '수량 확인', '주문 성공', '많아요', '조개 되돌리기', '수량 수정 완료', '주문 성공', '모자라요', '조개 더 담기', '수량 수정 완료', '주문 성공', '보상', '장사 완료', '오늘의 결과'].map(name => ({ name }));
 const at = (left: number, top: number, width?: number, height?: number): ViewStyle => ({ position: 'absolute', left, top, width, height });
 
-function Button({ label, text, onPress, x, y, w = 252, h = 76, yellow = false, disabled = false }: { label: string; text: string; onPress: () => void; x: number; y: number; w?: number; h?: number; yellow?: boolean; disabled?: boolean }) {
+export function Button({ label, text, onPress, x, y, w = 252, h = 76, yellow = false, disabled = false }: { label: string; text: string; onPress: () => void; x: number; y: number; w?: number; h?: number; yellow?: boolean; disabled?: boolean }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [at(x, y, w, h), { opacity: disabled ? .72 : 1, transform: [{ scale: pressed ? .96 : 1 }] }]}>
     <View pointerEvents="none"><GlossyButton width={w} height={h} yellow={yellow} /><View style={StyleSheet.absoluteFill}><OutlinedLabel text={text} width={w} height={h - 6} fontSize={text.length > 10 ? 22 : text.length > 7 ? 25 : 30} /></View></View>
   </Pressable>;
 }
 
-function Header({ state, onExit }: { state: State; onExit: () => void }) {
+export function Header({ state, onExit }: { state: State; onExit: () => void }) {
   return <>
     <Button label="게임 선택으로 돌아가기" text="‹" x={10} y={28} w={54} h={54} onPress={onExit} />
     <View style={[at(69, 28, 309, 49), styles.header]}>
@@ -34,7 +34,7 @@ function Order({ onPress, target }: { onPress: () => void; target: number }) {
   return <Pressable accessibilityRole="button" accessibilityLabel="주문서 다시 보기" onPress={onPress} style={[at(247, 100, 128, 48), styles.ticket]}><Shell size={38} /><Text style={styles.orderNumber}>×{target}</Text><Text style={styles.star}>★</Text></Pressable>;
 }
 
-function DraggablePack({ rect, label, count, scale, onTap, onDrop, onDrag, selected = false, separated = false, children }: {
+export function DraggablePack({ rect, label, count, scale, onTap, onDrop, onDrag, selected = false, separated = false, children }: {
   rect: { x: number; y: number; w: number; h: number }; label: string; count: number; scale: number;
   onTap: () => void; onDrop: (x: number, y: number) => void; onDrag: (quantity: number) => void; selected?: boolean; separated?: boolean; children?: ReactNode;
 }) {
