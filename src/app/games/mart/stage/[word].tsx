@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStageRouter } from '@/hooks/useStageRouter';
 import { OceanBackground } from '@/components/mart/OceanBackground';
@@ -10,6 +10,7 @@ import { StageMeaningQuiz } from '@/components/mart/stage/StageMeaningQuiz';
 import { StageMeetWord } from '@/components/mart/stage/StageMeetWord';
 import { StageReward } from '@/components/mart/stage/StageReward';
 import { StageSoundQuiz } from '@/components/mart/stage/StageSoundQuiz';
+import { STEP_CLEAR_DURATION, StepClearOverlay } from '@/components/mart/stage/StepClearOverlay';
 import { buildWordSyllables, getWordCorner, getWordRow, pickQuizOptions, pickReviewWord } from '@/data/martWords';
 import { MART_STAGE_STEPS } from '@/enums';
 import { useMartStore } from '@/store/useMartStore';
@@ -45,6 +46,22 @@ export default function MartStageScreen() {
   );
   const soundOptions = useMemo(() => (soundWord ? pickQuizOptions(soundWord, 2) : []), [soundWord]);
 
+  // 퀴즈·조립 단계를 맞히면 클리어 반응을 잠깐 보여준 뒤 다음 단계로 넘어간다.
+  const [clearing, setClearing] = useState(false);
+  const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (clearTimer.current) clearTimeout(clearTimer.current);
+  }, []);
+
+  function handleStepClear() {
+    if (clearing) return;
+    setClearing(true);
+    clearTimer.current = setTimeout(() => {
+      setClearing(false);
+      advanceStep();
+    }, STEP_CLEAR_DURATION);
+  }
+
   useEffect(() => {
     if (word && activeWord !== word) {
       startStage(word);
@@ -70,13 +87,13 @@ export default function MartStageScreen() {
         <OceanTopBar title={title} onBack={handleBack} />
         {stageStep === 'meetWord' && <StageMeetWord word={word} onNext={advanceStep} />}
       {stageStep === 'meaningQuiz' && (
-        <StageMeaningQuiz word={word} options={meaningOptions} onCorrect={advanceStep} />
+        <StageMeaningQuiz word={word} options={meaningOptions} onCorrect={handleStepClear} />
       )}
       {stageStep === 'soundQuiz' && (
-        <StageSoundQuiz word={soundWord} options={soundOptions} onCorrect={advanceStep} />
+        <StageSoundQuiz word={soundWord} options={soundOptions} onCorrect={handleStepClear} />
       )}
       {stageStep === 'assemble' && (
-        <StageAssemble word={word} syllables={syllables} onCorrect={advanceStep} />
+        <StageAssemble word={word} syllables={syllables} onCorrect={handleStepClear} />
       )}
       {stageStep === 'correct' && (
         <StageCorrectResult
@@ -88,6 +105,7 @@ export default function MartStageScreen() {
         />
       )}
       {stageStep === 'reward' && <StageReward word={word} cornerCleared={cornerCleared} />}
+        {clearing ? <StepClearOverlay /> : null}
       </OceanBackground>
     </SafeAreaView>
   );
