@@ -24,11 +24,26 @@ export function piecePath(piece: Piece, edges: PieceEdges) {
   return rectPath(piece.width, piece.height, edges, piece.chamfers);
 }
 
+const DOME_STEPS = 24;
+
+/** Same elliptical arc as the dome path, so silhouette, hit test and body match the drawing. */
+function domePolygon(width: number, height: number) {
+  const radiusX = width / 2;
+  const radiusY = height;
+  const points: Point[] = [];
+
+  for (let step = 0; step <= DOME_STEPS; step += 1) {
+    const angle = Math.PI + (Math.PI * step) / DOME_STEPS;
+
+    points.push({ x: radiusX + radiusX * Math.cos(angle), y: radiusY + radiusY * Math.sin(angle) });
+  }
+
+  return points;
+}
+
 export function piecePolygon(piece: Piece) {
   if (piece.shape === 'dome') {
-    return semicirclePolygon(piece.width, piece.edges)
-      .map(point => ({ x: point.x, y: piece.height - point.y }))
-      .reverse();
+    return domePolygon(piece.width, piece.height);
   }
 
   if (piece.shape === 'circle') {
