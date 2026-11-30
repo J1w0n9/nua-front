@@ -32,3 +32,11 @@ npm exec expo export -- --platform ios --platform web
 ```
 
 브라우저: Expo 웹 서버 실행 후 Playwright를 사용할 수 있는 환경에서 `node scripts/fruitstore-browser-test.cjs`. `BASE_URL` 기본값은 `http://localhost:8082`, `CHROME_PATH`로 브라우저 경로를 지정할 수 있다. 테스트는 홈 진입, 바닥 배치/합치기/나누기/담기/반환, 모달 포커스, 클릭 이동 방지, 초과·부족 수정, 4명 정산, 재시작 및 5가지 창 크기를 검증한다. 실제 iOS 시뮬레이터/기기 검증은 별도로 필요하다.
+
+## Responsive web layout
+
+Native mobile keeps the 390×844 portrait design. Web viewports at least 900px wide and wider than tall use the 1100×650 landscape board; touch phones with a short edge below 600px keep portrait even in landscape. Browser resize preserves the shared reducer state and pauses transitions while the order modal is open.
+
+`webLayout.ts` defines the desktop shelf/floor/basket rectangles used by both drawing and hit detection. `WebBoard.tsx` reuses the same draggable component and reducer actions as the portrait board.
+
+Run `scripts/shell-responsive-browser-test.cjs` with external Playwright via `NODE_PATH` and `CHROME_PATH` to exercise staging, combining, splitting, basket transfer, modal, resize and checkout.
