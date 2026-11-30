@@ -3,9 +3,9 @@ import type { Piece } from './game/types';
 
 // Painted details stay inside each existing collision shape and rotate with the piece.
 const FACES: Record<number, string> = {
-  1: 'pearl', 2: 'body', 3: 'head', 4: 'stem', 5: 'shell', 6: 'body',
+  1: 'pearl', 2: 'body', 3: 'head', 4: 'stem', 5: 'shell', 6: 'head',
   7: 'body', 8: 'cap', 9: 'hull', 10: 'head', 11: 'body', 12: 'body',
-  13: 'body', 14: 'leafMiddle', 15: 'body', 16: 'tower', 17: 'hall'
+  13: 'body', 15: 'body', 16: 'tower', 17: 'hall'
 };
 
 export function OceanPieceDetail({ piece }: { piece: Piece }) {
