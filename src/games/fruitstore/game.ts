@@ -1,19 +1,21 @@
-export const ITEM_KINDS = ['shell', 'coral', 'pearl'] as const;
+export const ITEM_KINDS = ['shell', 'coral', 'pearl', 'fish', 'seaweed'] as const;
 export type ItemKind = typeof ITEM_KINDS[number];
 export type Counts = Record<ItemKind, number>;
-export const ITEM_NAMES: Record<ItemKind, string> = { shell: '조개', coral: '산호', pearl: '진주' };
+export const ITEM_NAMES: Record<ItemKind, string> = { shell: '조개', coral: '산호', pearl: '진주', fish: '물고기', seaweed: '해초' };
+export const DEFAULT_KINDS: readonly ItemKind[] = ['shell', 'coral', 'pearl'];
+export const emptyCounts = (): Counts => ({ shell: 0, coral: 0, pearl: 0, fish: 0, seaweed: 0 });
 export const ORDERS: readonly Counts[] = [
-  { shell: 2, coral: 3, pearl: 1 }, { shell: 1, coral: 2, pearl: 2 },
-  { shell: 3, coral: 1, pearl: 2 }, { shell: 2, coral: 2, pearl: 3 },
+  { shell: 2, coral: 3, pearl: 1, fish: 0, seaweed: 0 }, { shell: 1, coral: 2, pearl: 2, fish: 0, seaweed: 0 },
+  { shell: 3, coral: 1, pearl: 2, fish: 0, seaweed: 0 }, { shell: 2, coral: 2, pearl: 3, fish: 0, seaweed: 0 },
 ];
 export const ORDER_SIZES = ORDERS.map(order => order.shell + order.coral + order.pearl);
 // Each shelf row contains one kind, with one-, two-, and three-item bundles.
-export const SHELL_PACKS = [1, 2, 3, 1, 2, 3, 1, 2, 3] as const;
+export const SHELL_PACKS = [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3] as const;
 export const itemKind = (id: number): ItemKind => ITEM_KINDS[Math.floor(id / 6)];
 export const countItems = (ids: readonly number[]): Counts => ids.reduce<Counts>((counts, id) => {
   counts[itemKind(id)]++; return counts;
-}, { shell: 0, coral: 0, pearl: 0 });
-export const describeCounts = (counts: Counts) => ITEM_KINDS.map(kind => `${ITEM_NAMES[kind]} ${counts[kind]}개`).join(', ');
+}, { shell: 0, coral: 0, pearl: 0, fish: 0, seaweed: 0 });
+export const describeCounts = (counts: Counts) => ITEM_KINDS.filter(kind => counts[kind] > 0).map(kind => `${ITEM_NAMES[kind]} ${counts[kind]}개`).join(', ');
 export const describeItems = (ids: readonly number[]) => describeCounts(countItems(ids));
 export const orderItems = (order: Counts) => ITEM_KINDS.flatMap((kind, i) => Array.from({ length: order[kind] }, (_, n) => i * 6 + n));
 export const orderMatches = (ids: readonly number[], order: Counts) => {
@@ -34,6 +36,7 @@ export const REWARD = 3;
 export type Correction = 'excess' | 'short' | null;
 export type State = {
   screen: number;
+  kinds: ItemKind[];
   selected: number[];
   floor: number[][];
   completed: number;
@@ -41,12 +44,18 @@ export type State = {
   correction: Correction;
 };
 /** Reward screens still show the order just completed, not the next customer's order. */
-export const orderFor = (state: Pick<State, 'screen' | 'completed'>): Counts =>
-  ORDERS[Math.min(ORDER_SIZES.length - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)))];
-
-export const orderSize = (state: Pick<State, 'screen' | 'completed'>) => orderItems(orderFor(state)).length;
+export const orderFor = (state: Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds'>>): Counts => {
+  const customer = Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
+  const amounts = [ORDERS[customer].shell, ORDERS[customer].coral, ORDERS[customer].pearl];
+  const counts = emptyCounts();
+  (state.kinds ?? DEFAULT_KINDS).forEach((kind, row) => { counts[kind] = amounts[row % amounts.length]; });
+  return counts;
+};
+export const orderSize = (state: Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds'>>) => orderItems(orderFor(state)).length;
 
 export type Action =
+  | { type: 'toggle-kind'; kind: ItemKind }
+  | { type: 'start' }
   | { type: 'advance'; fromScreen: number }
   | { type: 'stage-pack'; pack: number; slot: number }
   | { type: 'move-floor'; from: number; to: number }
@@ -61,8 +70,9 @@ export type Action =
   | { type: 'restart' };
 
 export const emptyFloor = (): number[][] => Array.from({ length: 6 }, () => []);
-export const initialState: State = { screen: 0, selected: [], floor: emptyFloor(), completed: 0, coins: 0, correction: null };
+export const initialState: State = { screen: -1, kinds: [], selected: [], floor: emptyFloor(), completed: 0, coins: 0, correction: null };
 export const availablePack = (state: State, pack: number) => {
+  if (!Number.isInteger(pack) || pack < 0 || pack >= SHELL_PACKS.length || !state.kinds.includes(ITEM_KINDS[Math.floor(pack / 3)])) return [];
   const occupied = new Set([...state.selected, ...state.floor.flat()]);
   return packShells(pack).filter(id => !occupied.has(id));
 };
@@ -98,6 +108,12 @@ function shelfScreen(items: number[], correction: Correction, target: Counts) {
 /** All rewards and quantities are driven by the game, never by presentation timers. */
 export function gameReducer(state: State, action: Action): State {
   const target = orderFor(state);
+  if (action.type === 'toggle-kind') {
+    if (state.screen !== -1 || !ITEM_KINDS.includes(action.kind)) return state;
+    const kinds = state.kinds.includes(action.kind) ? state.kinds.filter(kind => kind !== action.kind) : ITEM_KINDS.filter(kind => state.kinds.includes(kind) || kind === action.kind);
+    return { ...state, kinds };
+  }
+  if (action.type === 'start') return state.screen === -1 && state.kinds.length > 0 ? { ...state, screen: 0 } : state;
   if (action.type === 'restart') return { ...initialState, selected: [], floor: emptyFloor() };
   if (action.type === 'stage-pack') {
     if (!isShelf(state.screen)) return state;
@@ -151,6 +167,7 @@ export function gameReducer(state: State, action: Action): State {
     const correction = state.screen === 15 ? 'excess' : state.screen === 19 ? 'short' : state.correction;
     return { ...state, correction, screen: shelfScreen(state.selected, correction, target) };
   }
+  if (state.screen === -1) return state;
   // Ignore callbacks from a screen that has already transitioned (double taps or queued timers).
   if (action.type !== 'advance' || action.fromScreen !== state.screen) return state;
   if (state.screen === 15 || state.screen === 19) return gameReducer(state, { type: 'shelf' });
@@ -171,7 +188,8 @@ export function transitionDelay(screen: number): number | null {
   if (screen === 24) return 1800;
   if ([15, 19].includes(screen)) return 4500;
   if ([4, 23].includes(screen)) return 3000;
-  if ([3, 5, 6, 11].includes(screen)) return 650;
+  if (screen === 3) return 850;
+  if ([5, 6, 11].includes(screen)) return 650;
   if (screen === 13) return 900;
   if (isSuccess(screen)) return 2500;
   return null;

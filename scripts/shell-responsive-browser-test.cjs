@@ -21,6 +21,8 @@ const out=path.join(require('node:os').tmpdir(),'nua-shell-mixed');fs.mkdirSync(
   await page.goto((process.env.BASE_URL||'http://localhost:8082')+'/games/fruitstore');
   await page.getByTestId(mobile?'shellstore-portrait':'shellstore-wide').waitFor();
   if(!mobile){const r=await page.getByTestId('shellstore-web-background').boundingBox();assert.equal(r.width,1440);assert.equal(r.height,900);}
+  for(const kind of ['shell','coral','pearl'])await press(page.getByTestId('choose-item-'+kind));
+  await press(button('고른 물품으로 가게 시작'));
   // Orders appear and proceed without a confirmation button.
   await pack('조개',3,3).waitFor();
   assert.equal(await button('계산대로 이동').count(),0);
@@ -30,7 +32,7 @@ const out=path.join(require('node:os').tmpdir(),'nua-shell-mixed');fs.mkdirSync(
   await drag(pack('조개',1,1),spot(0));await drag(pack('조개',2,2),spot(0));
   await drag(pack('산호',5,2),spot(0));await pack('산호',5,2).waitFor(); // rejected shelf cross-kind drop
   await drag(pack('산호',5,2),spot(1));await drag(floor(1),spot(0),true);
-  await floor(1).waitFor();assert.match(await floor(0).getAttribute('aria-label'),/조개 3개, 산호 0개/);
+  await floor(1).waitFor();assert.match(await floor(0).getAttribute('aria-label'),/조개 3개/);
   await drag(pack('진주',7,1),spot(2));
   for(const i of [0,1,2])await drag(floor(i),await basket().count()?basket():page.getByTestId('empty-shell-basket'),true);
   const beforeCheckout = await basket().boundingBox();await press(button('바구니 담기 완료'));await page.waitForTimeout(240);const duringCheckout = await basket().boundingBox();assert(duringCheckout.x > beforeCheckout.x + 10);await button('손님에게 건넬 바구니').waitFor();await drag(button('손님에게 건넬 바구니'),page.getByTestId('shell-delivery-target'));
@@ -39,9 +41,9 @@ const out=path.join(require('node:os').tmpdir(),'nua-shell-mixed');fs.mkdirSync(
   await basket().waitFor(); // automatically returns to shelf after picture feedback
   await drag(basket(),spot(0));
   for(const i of [0,1,2])await floor(i).waitFor();
-  assert.match(await floor(0).getAttribute('aria-label'),/조개 3개, 산호 0개, 진주 0개/);
-  assert.match(await floor(1).getAttribute('aria-label'),/조개 0개, 산호 2개, 진주 0개/);
-  assert.match(await floor(2).getAttribute('aria-label'),/조개 0개, 산호 0개, 진주 1개/);
+  assert.match(await floor(0).getAttribute('aria-label'),/조개 3개/);
+  assert.match(await floor(1).getAttribute('aria-label'),/산호 2개/);
+  assert.match(await floor(2).getAttribute('aria-label'),/진주 1개/);
   const single=page.getByRole('button',{name:/^조개 한 개 꺼내기 /}).first();
   await drag(single,spot(1));assert.match(await floor(0).getAttribute('aria-label'),/조개 3개/);
   await drag(single,spot(3));await floor(3).waitFor();assert.match(await floor(0).getAttribute('aria-label'),/조개 2개/);
