@@ -2,7 +2,7 @@ import { OCEAN_SHAPES } from './oceanShapes';
 import { Chamfers } from './types';
 
 export type ShapeSpec = {
-  kind: 'rect' | 'circle' | 'semicircle' | 'dome';
+  kind: 'rect' | 'circle' | 'semicircle' | 'dome' | 'wave';
   width: number;
   height: number;
   chamfers?: Chamfers;
@@ -176,6 +176,11 @@ export function symmetryOf(shape: ShapeSpec): Symmetry {
 
   if (shape.kind === 'semicircle' || shape.kind === 'dome') {
     return { rotation: 1, mirror: true };
+  }
+
+  // A sine ribbon repeats itself after half a turn, but mirroring flips its phase.
+  if (shape.kind === 'wave') {
+    return { rotation: 2, mirror: false };
   }
 
   const chamfers = shape.chamfers ?? NO_CHAMFERS;
