@@ -1,3 +1,4 @@
+import { GameBubble } from '@/components/GameBubble';
 import { GameCharacter } from '@/components/GameCharacter';
 import { CompletedModel } from './CompletedModel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -406,11 +407,8 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
             <View pointerEvents="none" style={{ position: 'absolute', left: '50%', top: 22, bottom: 22, width: 2, backgroundColor: '#91CDEB80' }} />
             <View pointerEvents="none" style={{ position: 'absolute', left: 18, top: 15, width: 48 * scale, height: 16 * scale, borderRadius: 12, backgroundColor: '#FFFFFFC0', transform: [{ rotate: '-35deg' }] }} />
             <View testID="repairman-model" pointerEvents="none" style={{ position: 'absolute', left: 12, top: 12, width: size.width * .47, height: size.height * .6, alignItems: 'center', zIndex: 1 }}>
-              <Text style={{ fontFamily: FONT, color: '#23748F', fontSize: Math.max(13, 20 * scale) }}>이렇게 만들어요</Text>
+              <Text style={{ fontFamily: FONT, color: '#23748F', fontSize: Math.max(13, 20 * scale) }} accessibilityLabel="완성할 모양">✓</Text>
               <CompletedModel pieces={pieces} width={size.width * .44} height={size.height * .48} />
-            </View>
-            <View pointerEvents="none" style={{ position: 'absolute', left: 10, top: 10, width: size.width * .48 - 10, bottom: 12, borderRadius: 20, backgroundColor: 'transparent' }}>
-              <Text style={{ fontFamily: FONT, color: '#A77A50', textAlign: 'center', marginTop: size.height * .64, fontSize: 18 * scale }}>조각을 골라요</Text>
             </View>
             {/* assembly pad — the silhouette target sits on top of the workbench */}
             <View
@@ -479,21 +477,15 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
       </View>
 
       <View className="items-center" style={{ height: 108 * scale, paddingTop: 14 * scale }}>
-        <Text style={{ color: '#163F83', fontFamily: FONT, fontSize: Math.max(12, 21 * scale), backgroundColor: '#FFF6DB', borderRadius: 28 * scale, paddingHorizontal: 32 * scale, paddingVertical: 8 * scale, overflow: 'hidden', boxShadow: '0 4px 0 #0088D8' }}>
-          놓은 조각 {placedCount}/{pieces.length} · 시도 {snaps + misses}
+        <Text testID="repairman-progress" accessibilityLabel={`놓은 조각 ${placedCount}/${pieces.length} · 시도 ${snaps + misses}`} style={{ color: '#163F83', fontFamily: FONT, fontSize: Math.max(12, 21 * scale), backgroundColor: '#FFF6DB', borderRadius: 28 * scale, paddingHorizontal: 32 * scale, paddingVertical: 8 * scale, overflow: 'hidden', boxShadow: '0 4px 0 #0088D8' }}>
+          ✓ {placedCount}/{pieces.length}
         </Text>
         {completed ? (
-          <Text className="mt-1" style={{ color: '#FFE18A', fontFamily: FONT, fontSize: Math.max(20, 30 * scale) }}>완성!</Text>
+          <Text testID="repairman-complete" accessibilityLabel="완성" className="mt-1" style={{ color: '#FFE18A', fontFamily: FONT, fontSize: Math.max(20, 30 * scale) }}>★ ✓ ★</Text>
         ) : (
-          <Text className="mt-1" style={{ color: '#FFFFFF', fontFamily: FONT, fontSize: Math.max(12, 19 * scale) }}>
-            {stage.rotate && stage.flip
-              ? '탭=돌리기 · 200ms 누르면 뒤집기'
-              : stage.rotate
-                ? '탭해서 돌려 보세요'
-                : stage.flip
-                  ? '200ms 누르면 뒤집혀요'
-                  : '모양을 보고 맞춰 보세요'}
-          </Text>
+          <GameBubble label={stage.rotate && stage.flip ? '조각을 탭하면 회전해요. 길게 누르면 뒤집어요.' : stage.rotate ? '조각을 탭하면 회전해요.' : stage.flip ? '조각을 길게 누르면 뒤집어요.' : '완성된 모양을 보고 조각을 옮겨요.'} tail="right" style={{ marginTop: 6 * scale, paddingVertical: 2, minWidth: 120 * scale }}>
+            <Text style={{ color: '#167CA2', fontFamily: FONT, fontSize: Math.max(18, 24 * scale) }}>☝ {stage.rotate ? '↻' : ''} {stage.flip ? '↔' : ''} {!stage.rotate && !stage.flip ? '→ ◆' : ''}</Text>
+          </GameBubble>
         )}
       </View>
       </SafeAreaView>

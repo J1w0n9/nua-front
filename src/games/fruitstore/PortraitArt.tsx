@@ -1,3 +1,6 @@
+import { FONT } from '@/theme';
+import { GameText as Text } from '@/components/GameText';
+import { ITEM_KINDS, itemKind, type ItemKind, type Counts } from './game';
 import { useId } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
@@ -21,7 +24,21 @@ export function Shell({ size = 48 }: { size?: number }) {
   </Svg>;
 }
 
-export function ShellPack({ count, width = 94, height = 58, badge = false, separated = false }: { count: number; width?: number; height?: number; badge?: boolean; separated?: boolean }) {
+/** Distinct silhouettes as well as colors help children recognize each kind. */
+export function SeaItem({ kind, size = 48 }: { kind: ItemKind; size?: number }) {
+  const id = useId();
+  if (kind === 'shell') return <Shell size={size} />;
+  return <Svg width={size} height={size} viewBox="0 0 64 64">
+    <Defs><LinearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%"><Stop stopColor={kind === 'pearl' ? '#FFFFFF' : '#FFC36B'} /><Stop offset="1" stopColor={kind === 'pearl' ? '#B8A4EF' : '#FF7C37'} /></LinearGradient></Defs>
+    {kind === 'pearl' ? <><Circle cx="32" cy="33" r="25" fill={`url(#${id})`} stroke="white" strokeWidth="5" /><Circle cx="32" cy="33" r="22" fill="none" stroke="#B6B9EF" strokeWidth="2" /><Ellipse cx="24" cy="22" rx="9" ry="6" fill="white" /><Path d="M42 41Q38 48 28 47" fill="none" stroke="#E6DEFF" strokeWidth="4" strokeLinecap="round" /></> : <><Path d="M27 56V40Q10 40 10 25V20M28 31V12M30 46Q49 46 49 30V22M28 26Q43 26 43 10M13 30L6 28M49 35L58 29M34 56H23" fill="none" stroke="white" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" /><Path d="M27 56V40Q10 40 10 25V20M28 31V12M30 46Q49 46 49 30V22M28 26Q43 26 43 10M13 30L6 28M49 35L58 29M34 56H23" fill="none" stroke={`url(#${id})`} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" /><Circle cx="26" cy="14" r="2" fill="#FFF5C7" /></>}
+  </Svg>;
+}
+
+export function ItemCounts({ counts, size = 28 }: { counts: Counts; size?: number }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>{ITEM_KINDS.map(kind => <View key={kind} style={{ alignItems: 'center' }}><SeaItem kind={kind} size={size} /><Text style={{ color: '#143A9F', fontSize: size * .55, fontWeight: '900' }}>×{counts[kind]}</Text></View>)}</View>;
+}
+
+export function ShellPack({ count, items, width = 94, height = 58, badge = false, separated = false }: { count: number; items?: readonly number[]; width?: number; height?: number; badge?: boolean; separated?: boolean }) {
   const n = Math.max(0, count);
   if (separated) {
     const columns = Math.min(n, n > 9 ? 5 : 3);
@@ -31,7 +48,7 @@ export function ShellPack({ count, width = 94, height = 58, badge = false, separ
       {Array.from({ length: n }, (_, i) => {
         const row = Math.floor(i / columns);
         const cells = Math.min(columns, n - row * columns);
-        return <View key={i} style={{ position: 'absolute', left: (width - cells * size) / 2 + (i % columns) * size, top: row * size }}><Shell size={size} /></View>;
+        return <View key={i} style={{ position: 'absolute', left: (width - cells * size) / 2 + (i % columns) * size, top: row * size }}><SeaItem kind={items ? itemKind(items[i]) : 'shell'} size={size} /></View>;
       })}
     </View>;
   }
@@ -42,7 +59,7 @@ export function ShellPack({ count, width = 94, height = 58, badge = false, separ
       const row = Math.floor(i / 5);
       const rowCount = Math.min(5, n - row * 5);
       const step = Math.min(size * .62, (width - size) / Math.max(1, rowCount - 1));
-      return <View key={i} style={{ position: 'absolute', left: (width - size - step * (rowCount - 1)) / 2 + (i % 5) * step, top: row * (size * .58), transform: [{ rotate: `${((i % 3) - 1) * 9}deg` }] }}><Shell size={size} /></View>;
+      return <View key={i} style={{ position: 'absolute', left: (width - size - step * (rowCount - 1)) / 2 + (i % 5) * step, top: row * (size * .58), transform: [{ rotate: `${((i % 3) - 1) * 9}deg` }] }}><SeaItem kind={items ? itemKind(items[i]) : 'shell'} size={size} /></View>;
     })}
     {badge && <View style={{ position: 'absolute', bottom: 0, alignSelf: 'center' }}><OutlinedLabel text={`×${count}`} width={48} height={23} fontSize={19} pill /></View>}
   </View>;
@@ -51,8 +68,8 @@ export function ShellPack({ count, width = 94, height = 58, badge = false, separ
 export function OutlinedLabel({ text, width, height, fontSize = 28, fill = '#FFF', stroke = '#1440AE', pill = false }: { text: string; width: number; height: number; fontSize?: number; fill?: string; stroke?: string; pill?: boolean }) {
   return <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
     {pill && <Rect x="1" y="1" width={width - 2} height={height - 2} rx={height / 2} fill="#F4FEFF" stroke="#009EE8" strokeWidth="1.5" />}
-    <SvgText x={width / 2} y={height / 2 + fontSize * .35} textAnchor="middle" fontWeight="900" fontSize={fontSize} fill={pill ? '#132E88' : fill} stroke={pill ? 'none' : stroke} strokeWidth={pill ? 0 : 4} strokeLinejoin="round">{text}</SvgText>
-    {!pill && <SvgText x={width / 2} y={height / 2 + fontSize * .35} textAnchor="middle" fontWeight="900" fontSize={fontSize} fill={fill}>{text}</SvgText>}
+    <SvgText x={width / 2} y={height / 2 + fontSize * .35} textAnchor="middle" fontFamily={FONT} fontWeight="normal" fontSize={fontSize} fill={pill ? '#132E88' : fill} stroke={pill ? 'none' : stroke} strokeWidth={pill ? 0 : 4} strokeLinejoin="round">{text}</SvgText>
+    {!pill && <SvgText x={width / 2} y={height / 2 + fontSize * .35} textAnchor="middle" fontFamily={FONT} fontWeight="normal" fontSize={fontSize} fill={fill}>{text}</SvgText>}
   </Svg>;
 }
 
@@ -101,12 +118,12 @@ export function Register() {
   return <Svg width={66} height={63} viewBox="0 0 66 63"><Rect x="28" y="38" width="10" height="18" rx="3" fill="#4585CE" /><Rect x="12" y="52" width="44" height="7" rx="3" fill="#66ACED" /><Rect x="3" y="3" width="60" height="42" rx="8" fill="#8BB6FF" stroke="#E7FFFF" strokeWidth="3" /><Rect x="8" y="8" width="50" height="30" rx="5" fill="#3262B0" /><Ellipse cx="30" cy="23" rx="12" ry="8" fill="#66A7FF" /><Path d="M39 23L50 14V32Z" fill="#66A7FF" /></Svg>;
 }
 
-export function BasketArt({ count, width = 130, height = 94 }: { count: number; width?: number; height?: number }) {
+export function BasketArt({ count, items, width = 130, height = 94, showCount = true }: { count: number; items?: readonly number[]; width?: number; height?: number; showCount?: boolean }) {
   return <View style={{ width, height }} pointerEvents="none">
     <Svg width={width} height={height} viewBox="0 0 130 94" style={StyleSheet.absoluteFill}><Path d="M31 28L39 6H95L103 28" stroke="#009E98" strokeWidth="6" fill="none" /><Path d="M7 31L20 85Q65 100 112 85L125 31Z" fill="#00C8B5" stroke="#75FFF0" strokeWidth="4" /></Svg>
-    <View style={{ position: 'absolute', top: 2, left: 14 }}><ShellPack count={count} width={width - 28} height={50} badge={false} /></View>
+    <View style={{ position: 'absolute', top: items ? -12 : 2, left: 14 }}><ShellPack count={count} items={items} width={width - 28} height={46} separated={!!items} badge={false} /></View>
     <Svg width={width} height={height} viewBox="0 0 130 94" style={StyleSheet.absoluteFill}><Path d="M12 46L20 85Q65 100 112 85L120 46Z" fill="#07C8B8" stroke="#73FFEE" strokeWidth="3" /><Rect x="5" y="37" width="120" height="13" rx="6" fill="#61F5DB" stroke="#C8FFEF" strokeWidth="3" />{[26,43,86,103].map(x=><Path key={x} d={`M${x} 58L${x + 1} 73`} stroke="#009D99" strokeWidth="6" strokeLinecap="round" />)}<Ellipse cx="64" cy="70" rx="13" ry="9" fill="#D8FFFF" /><Path d="M75 70L85 63V77Z" fill="#D8FFFF" /></Svg>
-    <View style={{ position: 'absolute', left: (width - 44) / 2, top: 34 }}><OutlinedLabel text={String(count)} width={44} height={26} fontSize={22} pill /></View>
+    {showCount && <View style={{ position: 'absolute', left: (width - 44) / 2, top: 34 }}><OutlinedLabel text={String(count)} width={44} height={26} fontSize={22} pill /></View>}
   </View>;
 }
 
