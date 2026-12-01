@@ -18,7 +18,7 @@ export function ItemSelection({ state, wide, dispatch, onExit }: { state: State;
     <Button label="게임 선택으로 돌아가기" text="‹" x={10} y={28} w={54} h={54} onPress={onExit} />
     <GameBubble label={next ? `손님 ${CUSTOMER_COUNT}명을 도와주면 ${ITEM_NAMES[next]}가 열려요. 지금 ${state.completed}명 완료했어요.` : '열린 물품을 자유롭게 골라 주세요.'} tail="bottom" style={{ position: 'absolute', left: width / 2 - 145, top: 100, width: 290, height: 85 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        {Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i} style={{ opacity: i < state.completed ? 1 : .4 }}><Character kind="customer" width={35} height={43} />{i < state.completed && <GameText style={{ position: 'absolute', bottom: -6, right: 0, color: '#009A87', fontSize: 21 }}>✓</GameText>}</View>)}
+        {Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i} style={{ opacity: i < state.completed ? 1 : .4 }}><Character kind="customer" customerIndex={i} width={35} height={43} />{i < state.completed && <GameText style={{ position: 'absolute', bottom: -6, right: 0, color: '#009A87', fontSize: 21 }}>✓</GameText>}</View>)}
         <GameText style={{ fontSize: 28, color: '#148AA7' }}>→</GameText><SeaItem kind={next ?? 'seaweed'} size={45} />{!next && <GameText style={{ color: '#009A87', fontSize: 24 }}>✓</GameText>}
       </View>
     </GameBubble>

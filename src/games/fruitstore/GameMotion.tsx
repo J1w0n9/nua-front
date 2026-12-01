@@ -50,7 +50,7 @@ export function MovingBasket({ children, x, y, fromX, fromY = y, preview, durati
   return <Animated.View pointerEvents="none" testID="moving-counter-basket" style={{ position: 'absolute', left: x, top: y, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [fromX - x, 0] }) }, { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [fromY - y, 0] }) }] }}>{children}</Animated.View>;
 }
 
-export function CustomerReaction({ reaction, preview, width, height }: { reaction: 'correct' | 'retry' | 'idle'; preview: boolean; width: number; height: number }) {
+export function CustomerReaction({ reaction, preview, width, height, customerIndex = 0 }: { reaction: 'correct' | 'retry' | 'idle'; preview: boolean; width: number; height: number; customerIndex?: number }) {
   const reduced = useReducedMotion();
   const motion = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -64,7 +64,7 @@ export function CustomerReaction({ reaction, preview, width, height }: { reactio
     return () => animation.stop();
   }, [reaction, preview, reduced, motion]);
   return <Animated.View testID={`customer-reaction-${reaction}`} style={{ width, height, transform: [{ translateY: reaction === 'correct' ? motion.interpolate({ inputRange: [0, 1], outputRange: [0, -18] }) : 0 }, { rotate: reaction === 'retry' ? motion.interpolate({ inputRange: [-1, 0, 1], outputRange: ['-7deg', '0deg', '7deg'] }) : '0deg' }] }}>
-    <Character kind="customer" width={width} height={height} />
+    <Character kind="customer" customerIndex={customerIndex} width={width} height={height} />
     {reaction !== 'idle' && <Text style={{ position: 'absolute', right: 0, top: 0, fontSize: 32, color: reaction === 'correct' ? '#FF72AA' : '#1753A2' }}>{reaction === 'correct' ? '♥' : '?'}</Text>}
   </Animated.View>;
 }

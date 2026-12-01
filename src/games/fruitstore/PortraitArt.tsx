@@ -157,8 +157,10 @@ export function BasketArt({ count, items, width = 130, height = 94, showCount = 
   </View>;
 }
 
-export function Character({ kind, width, height }: { kind: 'cashier' | 'customer'; width: number; height: number }) {
-  return <Image source={ART[kind]} resizeMode="contain" style={{ width, height }} />;
+const CUSTOMER_ART = [ART.customer, require('../../assets/shellstore/customers/overalls.png'), require('../../assets/shellstore/customers/stripes.png')] as const;
+export function Character({ kind, width, height, customerIndex = 0 }: { kind: 'cashier' | 'customer'; width: number; height: number; customerIndex?: number }) {
+  const index = Math.min(CUSTOMER_ART.length - 1, Math.max(0, customerIndex));
+  return <Image testID={kind === 'customer' ? `aquarium-customer-${index}` : undefined} source={kind === 'customer' ? CUSTOMER_ART[index] : ART.cashier} resizeMode="contain" style={{ width, height }} />;
 }
 
 export function Logo() {

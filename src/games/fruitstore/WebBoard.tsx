@@ -2,7 +2,7 @@ import { StockCompartments } from './StockCompartments';
 import { UnlockReward } from './UnlockReward';
 import { ShopDialogue } from './ShopDialogue';
 import { OceanLife } from './OceanLife';
-import { stockPacks, BASKET_MOVE_MS } from './game';
+import { customerIndexFor, stockPacks, BASKET_MOVE_MS } from './game';
 import { PictureHint } from './PictureHint';
 import { GameText as Text } from '@/components/GameText';
 import { useCheckoutMotion, MovingBasket, CustomerReaction } from './GameMotion';
@@ -66,7 +66,7 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
       <View pointerEvents="none" style={at(290, 430)}><CounterArt width={350} height={130} /></View>
       <View pointerEvents="none" style={at(310, 380)}><Register /></View>
       {scene < 23 && <View testID="shell-customer-shadow" pointerEvents="none" style={at(770, 546, 140, 18)}><GroundShadow width={140} height={18} /></View>}
-      {scene < 23 && <View testID="shell-delivery-target" pointerEvents="none" style={at(WEB_CUSTOMER.x, WEB_CUSTOMER.y, WEB_CUSTOMER.w, WEB_CUSTOMER.h)}><CustomerReaction reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={WEB_CUSTOMER.w} height={WEB_CUSTOMER.h} /></View>}
+      {scene < 23 && <View testID="shell-delivery-target" pointerEvents="none" style={at(WEB_CUSTOMER.x, WEB_CUSTOMER.y, WEB_CUSTOMER.w, WEB_CUSTOMER.h)}><CustomerReaction customerIndex={customerIndexFor(state)} reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={WEB_CUSTOMER.w} height={WEB_CUSTOMER.h} /></View>}
       {scene >= 5 && scene < 24 && <Pressable accessibilityRole="button" accessibilityLabel="주문서 다시 보기" onPress={onOrder} style={[at(905, 85, 170, 65), panel]}><ItemCounts counts={order} size={state.kinds.length > 3 ? 25 : 30} /></Pressable>}
       {scene === 6 && <View pointerEvents="none" style={at(460, 410)}><BasketArt count={0} width={145} height={105} /></View>}
       {scene === 12 ? <DraggablePack rect={WEB_COUNTER_BASKET} label="손님에게 건넬 봉지" count={count} scale={scale} onTap={() => {}} onDrag={drag} onDrop={(x, y) => {
@@ -81,7 +81,7 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
       {scene >= 1 && scene <= 4 && <OrderPresentation scene={scene} wide order={order} preview={preview} review={review} onConfirm={advance} />}
       {scene >= 24 && <View style={[at(310, 155, 500, scene === 25 ? 380 : 330), panel, { gap: 12, paddingTop: 20, justifyContent: 'flex-start' }]}>
         <UnlockReward totalServed={state.totalServed} size={85} />
-        <View style={{ flexDirection: 'row', gap: 25 }}>{Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i}><Character kind="customer" width={60} height={70} /><Text style={{ color: '#18B899', textAlign: 'center', fontSize: 24 }}>✓</Text></View>)}</View>
+        <View style={{ flexDirection: 'row', gap: 25 }}>{Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i}><Character kind="customer" customerIndex={i} width={60} height={70} /><Text style={{ color: '#18B899', textAlign: 'center', fontSize: 24 }}>✓</Text></View>)}</View>
         <View style={{ flexDirection: 'row', gap: 15, alignItems: 'center' }}><Coin size={40} /><Text testID="shellstore-total" style={[label, { fontSize: 32 }]}>{state.coins}</Text></View>
         {scene === 25 && <Button label="가게로 돌아가 새로 시작" text="⟳" x={130} y={290} w={240} h={65} yellow onPress={() => dispatch({ type: 'restart' })} />}
       </View>}

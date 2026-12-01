@@ -18,7 +18,8 @@
 
 ## 표현과 배치
 
-- `PortraitArt.tsx`: 기존 캐릭터, 첨부 스티커 물품 PNG와 유리 어항 SVG.
+- `PortraitArt.tsx`: 기존 캐릭터, 첨부 스티커 물품 PNG와 유리 어항 SVG. 첫 손님은 원본, 두 번째는 주황 멜빵옷, 세 번째는 노란 줄무늬 티셔츠와 민트 반바지다. 주문, 재시도, 정답과 상단 진행도 및 결과 화면에서 같은 순서로 표시한다. 복장 제작 기록은 `src/assets/shellstore/customers/README.md`에 있다.
+- `OceanActionButton.tsx`: 청록 뒤로가기와 금빛 완료 버튼. 글꼴 기호 대신 굵은 벡터 아이콘을 사용하고 비활성 상태도 불투명하게 표시한다.
 - `portraitLayout.ts`, `webLayout.ts`: 어항과 바닥 및 봉지 좌표.
 - `Scene.tsx`, `WebBoard.tsx`: 공통 상태와 드래그를 사용하는 세로 및 가로 화면.
 - `OceanLife.tsx`: 조작을 가로채지 않는 기포와 수중 빛. 플레이 배경 물고기는 움직이지 않으며 홈 물고기 애니메이션은 유지한다. 동작 줄이기 설정과 앱 비활성 상태 및 라우트 포커스를 반영한다.
@@ -38,6 +39,7 @@ node --experimental-strip-types --test src/games/fruitstore/game.test.mjs src/ga
 
 Expo 웹 서버 실행 후 Playwright를 사용할 수 있는 환경에서 다음 스크립트를 실행한다. 기본 주소는 `http://localhost:8082`이며 `BASE_URL`, `NODE_PATH`, `CHROME_PATH`를 지정할 수 있다.
 
+- `scripts/shell-customers-browser-test.cjs`: 웹과 모바일에서 세 손님을 실제 플레이하고 등장, 재시도 및 성공의 복장 일치와 결과 및 다음 단계의 첫 손님을 확인.
 - `scripts/shell-bundles-browser-test.cjs`: 주문서 3초 표시, 여섯 칸 경계와 그림 개수, 카드 가장자리에서 전체 드래그, 한 개 분리와 합치기, 잘못 놓기 및 반환, 주문 완료 검증.
 - `scripts/shell-unlock-browser-test.cjs`: 웹과 모바일의 초기 잠금, 세 손님 실제 드래그 완료, 복어 해금 보상과 선택 복귀, 홈 왕복 및 두 종류 주문 검증.
 - `scripts/shell-selection-browser-test.cjs`: 선택 종류 제한, 1~6개 묶음, 그림 겹침 방지, 어항 배치 유지와 기포 움직임, 개별 담기와 정답 보상.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, ORDERS, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, BASKET_MOVE_MS } from './game.ts';
+import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, customerIndexFor, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, ORDERS, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, BASKET_MOVE_MS } from './game.ts';
 import { BASKET, FLOOR, floorSlotAt, containsPoint } from './interaction.ts';
 const advance = s => reduce(s, { type: 'advance', fromScreen: s.screen });
 const choose = (kinds = DEFAULT_KINDS) => kinds.reduce((s, kind) => reduce(s, {type:'toggle-kind',kind}), createInitialState(12));
@@ -193,4 +193,13 @@ test('leaving or restarting retains earned progress but cannot bypass a locked k
 
 test('opened order stays visible for three seconds before continuing',()=>{
  assert.equal(transitionDelay(4),3000);
+});
+
+test('customer identity stays consistent through order, retry and reward', () => {
+ for(let completed=0;completed<3;completed++){
+  for(const screen of [0,1,2,3,4,7,12,13,14,15,18,19,22])assert.equal(customerIndexFor({screen,completed}),completed);
+  assert.equal(customerIndexFor({screen:23,completed:completed+1}),completed);
+ }
+ assert.equal(customerIndexFor({screen:24,completed:3}),2);
+ assert.equal(customerIndexFor(createInitialState(3)),0);
 });

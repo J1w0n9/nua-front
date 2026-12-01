@@ -7,7 +7,7 @@ import { PictureHint } from './PictureHint';
 import { GameText as Text } from '@/components/GameText';
 import { useCheckoutMotion, MovingBasket, CustomerReaction } from './GameMotion';
 import { OrderPresentation } from './OrderPresentation';
-import { stockPacks, BASKET_MOVE_MS, orderFor, orderItems, describeCounts, describeItems, ITEM_NAMES, itemKind } from './game';
+import { customerIndexFor, stockPacks, BASKET_MOVE_MS, orderFor, orderItems, describeCounts, describeItems, ITEM_NAMES, itemKind } from './game';
 import { OrderFeedback } from './OrderFeedback';
 import { useMemo, useRef, useState } from 'react';
 import { Animated, Image, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -35,7 +35,7 @@ export function Header({ state, onExit }: { state: State; onExit: () => void }) 
   return <>
     <Button label="게임 선택으로 돌아가기" text="‹" x={10} y={28} w={54} h={54} onPress={onExit} />
     <View style={[at(69, 28, 309, 49), styles.header]}>
-      {Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i} style={{ opacity: i <= state.completed ? 1 : .24 }}><Character kind="customer" width={35} height={39} />{i < state.completed && <Text style={styles.check}>✓</Text>}</View>)}
+      {Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i} style={{ opacity: i <= state.completed ? 1 : .24 }}><Character kind="customer" customerIndex={i} width={35} height={39} />{i < state.completed && <Text style={styles.check}>✓</Text>}</View>)}
       <View style={styles.divider} /><Coin size={33} /><Text testID="shellstore-coins" style={styles.coinCount}>{state.coins}</Text>
     </View>
   </>;
@@ -154,7 +154,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
         <View pointerEvents="none" style={at(16, 476)}><CounterArt width={222} height={83} /></View>
         <View pointerEvents="none" style={at(29, 425)}><Register /></View>
         <View testID="shell-customer-shadow" pointerEvents="none" style={at(227, 563, 115, 15)}><GroundShadow width={115} height={15} /></View>
-        <View testID="shell-delivery-target" pointerEvents="none" style={at(customer.x, customer.y, customer.w, customer.h)}><View style={at(-30, -20)}><CustomerReaction reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={205} height={240} /></View></View>
+        <View testID="shell-delivery-target" pointerEvents="none" style={at(customer.x, customer.y, customer.w, customer.h)}><View style={at(-30, -20)}><CustomerReaction customerIndex={customerIndexFor(state)} reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={205} height={240} /></View></View>
         {scene >= 5 && scene < 24 && !correction && !success && <View style={[at(177, 231, 185, 100), styles.thought]}><ItemCounts counts={order} size={state.kinds.length > 3 ? 30 : 42} /><View style={styles.thoughtDot} /></View>}
         {(correction || success) && <OrderFeedback key={`feedback-${scene}`} items={state.selected} order={order} preview={preview} />}
         {scene === 6 && <View pointerEvents="none" style={at(145, 520)}><BasketArt count={0} width={120} height={87} /></View>}
@@ -172,7 +172,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
         </>}
         {scene === 23 && <><View style={[at(139, 657, 112, 48), styles.reward]}><Coin size={37} /><Text style={styles.orderNumber}>+3</Text></View></>}
         {scene < 3 && <Pressable accessibilityRole="button" accessibilityLabel="손님 주문 받기" onPress={advance} style={at(185, 355, 205, 240)} />}
-        {scene >= 24 && <View style={[at(34, 188, 322, 526), styles.summary]}><Text style={styles.summaryTitle}>✓</Text><UnlockReward totalServed={state.totalServed} size={100} /><View style={{ flexDirection: 'row' }}>{Array.from({ length: state.completed }, (_, i) => <Character key={i} kind="customer" width={40} height={45} />)}</View><View style={styles.reward}><Coin size={48} /><Text testID="shellstore-total" style={styles.total}>{state.coins}</Text></View><Button label={scene === 24 ? '물품 선택으로 돌아가기' : '가게로 돌아가 새로 시작'} text={scene === 24 ? '❯' : '⟳'} x={30} y={420} w={260} yellow onPress={scene === 24 ? advance : () => dispatch({ type: 'restart' })} /></View>}
+        {scene >= 24 && <View style={[at(34, 188, 322, 526), styles.summary]}><Text style={styles.summaryTitle}>✓</Text><UnlockReward totalServed={state.totalServed} size={100} /><View style={{ flexDirection: 'row' }}>{Array.from({ length: state.completed }, (_, i) => <Character key={i} kind="customer" customerIndex={i} width={40} height={45} />)}</View><View style={styles.reward}><Coin size={48} /><Text testID="shellstore-total" style={styles.total}>{state.coins}</Text></View><Button label={scene === 24 ? '물품 선택으로 돌아가기' : '가게로 돌아가 새로 시작'} text={scene === 24 ? '❯' : '⟳'} x={30} y={420} w={260} yellow onPress={scene === 24 ? advance : () => dispatch({ type: 'restart' })} /></View>}
       </>}
     </>
     {preview && <View pointerEvents="none" style={StyleSheet.absoluteFill} />}

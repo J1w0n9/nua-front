@@ -50,8 +50,9 @@ export type State = {
   correction: Correction;
 };
 /** Reward screens still show the order just completed, not the next customer's order. */
+export const customerIndexFor = (state: Pick<State, 'screen' | 'completed'>) => Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
 export const orderFor = (state: Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds'>>): Counts => {
-  const customer = Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
+  const customer = customerIndexFor(state);
   const amounts = [ORDERS[customer].shell, ORDERS[customer].pufferfish, ORDERS[customer].clownfish];
   const counts = emptyCounts();
   (state.kinds ?? DEFAULT_KINDS).forEach((kind, row) => { counts[kind] = amounts[row % amounts.length]; });
@@ -85,7 +86,7 @@ export const initialState: State = createInitialState();
 /** Random order per visit/customer, stable while dragging or reviewing an order. */
 export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' | 'stockSeed'>): number[] {
   if (!state.kinds.length) return [];
-  const customer = Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
+  const customer = customerIndexFor(state);
   const order = orderFor(state);
   const packs = Array.from({ length: 6 }, (_, slot) => {
     const kind = state.kinds[slot % state.kinds.length];
