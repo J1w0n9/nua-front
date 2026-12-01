@@ -1,3 +1,4 @@
+import { StockCompartments } from './StockCompartments';
 import { UnlockReward } from './UnlockReward';
 import { ShopDialogue } from './ShopDialogue';
 import { OceanLife } from './OceanLife';
@@ -42,6 +43,7 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
       <Pressable accessibilityRole="button" accessibilityLabel="주문서 다시 보기" onPress={onOrder} style={[at(905, 85, 170, 65), panel, { flexDirection: 'row', gap: 12 }]}><ItemCounts counts={order} size={state.kinds.length > 3 ? 25 : 30} /></Pressable>
 
       <View pointerEvents="none" style={[at(WEB_SHELF.x, WEB_SHELF.y, 360, 276), { transformOrigin: 'top left', transform: [{ scale: 1.45 }] }]}><AquariumArt /></View>
+      <StockCompartments slots={webPacks(stockPacks(state))} />
       <View pointerEvents="none" testID="shell-web-floor" style={[at(WEB_FLOOR.x, WEB_FLOOR.y, WEB_FLOOR.w, WEB_FLOOR.h), { borderRadius: 30, backgroundColor: dragging ? '#FFF0C3' : '#FFE7AE', borderWidth: 3, borderStyle: 'dashed', borderColor: 'white' }]} />
       {WEB_FLOOR_SLOTS.map((slot, i) => <View testID={`shell-web-floor-${i}`} key={i} pointerEvents="none" style={[at(slot.x, slot.y, slot.w, slot.h), { borderRadius: 18, backgroundColor: '#FFF8D677' }]} />)}
       <View testID="shell-counter-target" pointerEvents="none" style={at(WEB_COUNTER_TARGET.x, WEB_COUNTER_TARGET.y, WEB_COUNTER_TARGET.w, WEB_COUNTER_TARGET.h)} /><View testID="shell-shelf-cashier" pointerEvents="none" style={at(910, 285, 170, 190)}><Character kind="cashier" width={170} height={190} /></View>
@@ -58,7 +60,7 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
         else { const slot = webFloorSlotAt(x, y); if (slot !== null && slot !== index) { dispatch({ type: 'move-floor', from: index, to: slot }); setChosenSlot(slot); } }
       }} />)}
       <PictureHint kinds={state.kinds} mode={count > 0 ? "checkout" : "combine"} style={at(555, 235, 315, 125)} />
-      {webPacks(stockPacks(state)).map(slot => { const index = slot.index; const remaining = availablePack(state, index).length; return remaining > 0 && <DraggablePack key={`pack-${index}`} rect={slot} separated scatterSeed={state.stockSeed + state.completed * 101 + index * 7919} items={availablePack(state, index)} label={`${ITEM_NAMES[itemKind(availablePack(state, index)[0])]} 묶음 ${index + 1}, ${remaining}개 바닥에 놓기`} count={remaining} scale={scale} onTap={() => {}} onDrag={drag} onDrop={(x, y) => { const floor = webFloorSlotAt(x, y); if (floor !== null) { dispatch({ type: 'stage-pack', pack: index, slot: floor }); setChosenSlot(floor); } }} />; })}
+      {webPacks(stockPacks(state)).map(slot => { const index = slot.index; const remaining = availablePack(state, index).length; return remaining > 0 && <DraggablePack key={`pack-${index}`} rect={slot} separated stock items={availablePack(state, index)} label={`${ITEM_NAMES[itemKind(availablePack(state, index)[0])]} 묶음 ${index + 1}, ${remaining}개 바닥에 놓기`} count={remaining} scale={scale} onTap={() => {}} onDrag={drag} onDrop={(x, y) => { const floor = webFloorSlotAt(x, y); if (floor !== null) { dispatch({ type: 'stage-pack', pack: index, slot: floor }); setChosenSlot(floor); } }} />; })}
     </> : <>
       <View pointerEvents="none" testID="shell-counter-cashier" style={at(345, 255, 180, 210)}><Character kind="cashier" width={180} height={210} /></View>
       <View pointerEvents="none" style={at(290, 430)}><CounterArt width={350} height={130} /></View>

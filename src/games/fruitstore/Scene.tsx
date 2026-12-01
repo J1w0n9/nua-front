@@ -1,3 +1,4 @@
+import { StockCompartments } from './StockCompartments';
 import { UnlockReward } from './UnlockReward';
 import { ShopDialogue } from './ShopDialogue';
 import { OceanLife } from './OceanLife';
@@ -42,19 +43,26 @@ function Order({ onPress, order }: { onPress: () => void; order: ReturnType<type
   return <Pressable accessibilityRole="button" accessibilityLabel="주문서 다시 보기" onPress={onPress} style={[at(247, 88, 128, 58), styles.ticket]}><ItemCounts counts={order} size={Object.values(order).filter(n => n > 0).length > 3 ? 21 : 28} /><Text style={styles.star}>★</Text></Pressable>;
 }
 
-export function DraggablePack({ rect, label, count, items, scale, onTap, onDrop, onDrag, selected = false, separated = false, scatterSeed, children, onDropItem }: {
+export function DraggablePack({ rect, label, count, items, scale, onTap, onDrop, onDrag, selected = false, separated = false, stock = false, children, onDropItem }: {
   rect: { x: number; y: number; w: number; h: number }; label: string; count: number; items?: readonly number[]; scale: number;
-  onTap: () => void; onDrop: (x: number, y: number) => void; onDrag: (quantity: number) => void; selected?: boolean; separated?: boolean; scatterSeed?: number; children?: ReactNode; onDropItem?: (id: number, x: number, y: number) => void;
+  onTap: () => void; onDrop: (x: number, y: number) => void; onDrag: (quantity: number) => void; selected?: boolean; separated?: boolean; stock?: boolean; children?: ReactNode; onDropItem?: (id: number, x: number, y: number) => void;
 }) {
   const offset = useRef(new Animated.ValueXY()).current;
   const travel = useRef(0);
+  const grab = useRef({ x: rect.w / 2, y: rect.h / 2 });
   const [dragging, setDragging] = useState(false);
   const current = useRef({ scale, onTap, onDrop, onDrag, count, rect });
   current.current = { scale, onTap, onDrop, onDrag, count, rect };
   const responder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
-    onPanResponderGrant: () => { offset.stopAnimation(); offset.setValue({ x: 0, y: 0 }); travel.current = 0; },
+    onPanResponderGrant: (event) => {
+      // The group surface fills the card, so drops follow the actual finger position.
+      if (onDropItem) {
+        const unit = Platform.OS === 'web' ? current.current.scale : 1;
+        grab.current = { x: event.nativeEvent.locationX / unit, y: event.nativeEvent.locationY / unit };
+      }
+      offset.stopAnimation(); offset.setValue({ x: 0, y: 0 }); travel.current = 0; },
     onPanResponderMove: (_, g) => {
       travel.current = Math.max(travel.current, Math.abs(g.dx) + Math.abs(g.dy));
       if (travel.current > TAP_DISTANCE) { setDragging(true); current.current.onDrag(current.current.count); }
@@ -62,8 +70,8 @@ export function DraggablePack({ rect, label, count, items, scale, onTap, onDrop,
     },
     onPanResponderRelease: (_, g) => {
       const now = current.current;
-      const x = now.rect.x + now.rect.w / 2 + g.dx / now.scale;
-      const y = now.rect.y + (onDropItem ? now.rect.h - 8 : now.rect.h / 2) + g.dy / now.scale;
+      const x = now.rect.x + (onDropItem ? grab.current.x : now.rect.w / 2) + g.dx / now.scale;
+      const y = now.rect.y + (onDropItem ? grab.current.y : now.rect.h / 2) + g.dy / now.scale;
       const distance = Math.max(travel.current, Math.abs(g.dx) + Math.abs(g.dy));
       setDragging(false); now.onDrag(0);
       // A drag returning to its origin is a cancellation, never an activation.
@@ -74,13 +82,13 @@ export function DraggablePack({ rect, label, count, items, scale, onTap, onDrop,
     onPanResponderTerminate: () => { setDragging(false); current.current.onDrag(0); offset.setValue({ x: 0, y: 0 }); },
   }), [offset]);
   const keyboard = Platform.OS === 'web' ? { tabIndex: 0 as const, onKeyDown: (e: { key: string; preventDefault: () => void }) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } } } : {};
-  return <Animated.View {...(onDropItem ? {} : responder.panHandlers)} {...keyboard} accessible={!onDropItem} role={onDropItem ? 'group' : 'button'} accessibilityLabel={label} accessibilityState={{ selected }} accessibilityHint="원하는 자리로 끌어서 놓아 주세요" accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={onTap} onAccessibilityTap={onTap} style={[at(rect.x, rect.y, rect.w, rect.h), selected && styles.selectedPack, { zIndex: dragging ? 50 : 5, transform: offset.getTranslateTransform() }]}>{children ?? (items && onDropItem ? <View pointerEvents="box-none" style={{ width: rect.w, height: rect.h }}>{items.map((id, i) => {
+  return <Animated.View {...(onDropItem ? {} : responder.panHandlers)} {...keyboard} accessible={!onDropItem} role={onDropItem ? 'group' : 'button'} accessibilityLabel={label} accessibilityState={{ selected }} accessibilityHint="원하는 자리로 끌어서 놓아 주세요" accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={onTap} onAccessibilityTap={onTap} style={[at(rect.x, rect.y, rect.w, rect.h), selected && styles.selectedPack, { zIndex: dragging ? 50 : 5, transform: offset.getTranslateTransform() }]}>{children ?? (items && onDropItem ? <View pointerEvents="box-none" style={{ width: rect.w, height: rect.h }}><View {...responder.panHandlers} {...keyboard} testID="floor-group-handle" accessible accessibilityRole="button" accessibilityLabel="묶음 전체 끌기" style={{ position: 'absolute', left: 0, top: 0, width: rect.w, height: rect.h, borderRadius: 18, borderWidth: 2, borderColor: selected || dragging ? '#00B5DB' : '#DCC58C', backgroundColor: '#FFF8DB' }} />{items.map((id, i) => {
     const columns = Math.min(items.length, 3);
     const size = Math.min(38, rect.w / columns, (rect.h - 15) / Math.ceil(items.length / columns));
     const row = Math.floor(i / columns);
     const cells = Math.min(columns, items.length - row * columns);
     return <DraggablePack key={id} rect={{ x: (rect.w - cells * size) / 2 + i % columns * size, y: row * size, w: size, h: size }} label={`${ITEM_NAMES[itemKind(id)]} 한 개 꺼내기 ${id}`} count={1} scale={scale} onTap={() => {}} onDrag={n => { setDragging(n > 0); onDrag(n); }} onDrop={(x, y) => onDropItem(id, rect.x + x, rect.y + y)}><SeaItem kind={itemKind(id)} size={size} /></DraggablePack>;
-  })}<View {...responder.panHandlers} {...keyboard} testID="floor-group-handle" accessible accessibilityRole="button" accessibilityLabel="묶음 전체 끌기" style={{ zIndex: 60, position: 'absolute', left: 0, bottom: 0, width: rect.w, height: 16, alignItems: 'center', justifyContent: 'center' }}><View pointerEvents="none" style={{ width: 28, height: 4, borderRadius: 2, backgroundColor: '#CBA660' }} /></View></View> : <ShellPack count={count} items={items} width={rect.w} height={rect.h} separated={separated} scatterSeed={scatterSeed} />)}</Animated.View>;
+  })}</View> : <ShellPack count={count} items={items} width={rect.w} height={rect.h} separated={separated} stock={stock} />)}</Animated.View>;
 }
 
 export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrder, review = false }: {
@@ -111,6 +119,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
       {shelf ? <>
         <Order onPress={onOrder} order={order} />
         <View pointerEvents="none" style={at(15, 147)}><AquariumArt /></View>
+        <StockCompartments slots={shelfSlots(stockPacks(state))} />
         <View testID="shell-counter-target" pointerEvents="none" style={at(225, 570, 145, 121)}><Character kind="cashier" width={145} height={121} /></View>
         <View pointerEvents="none" style={at(70, 663)}><CounterArt width={310} height={116} /></View>
         <View pointerEvents="none" style={at(303, 616)}><Register /></View>
@@ -132,7 +141,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
           if (target !== null && target !== index) { dispatch({ type: 'move-floor', from: index, to: target }); setChosenSlot(target); }
         }} />)}
         <PictureHint kinds={state.kinds} compact mode={count > 0 ? "checkout" : "combine"} style={at(15, 565, 205, 55)} />
-        {shelfSlots(stockPacks(state)).map(slot => { const index = slot.index; const remaining = availablePack(state, index).length; return remaining > 0 && <DraggablePack key={`shelf-${index}`} rect={slot} separated scatterSeed={state.stockSeed + state.completed * 101 + index * 7919} items={availablePack(state, index)} label={`${ITEM_NAMES[itemKind(availablePack(state, index)[0])]} 묶음 ${index + 1}, ${remaining}개 바닥에 놓기`} count={remaining} scale={scale} onDrag={n => setDragSource(n ? 'shelf' : null)} onTap={() => {}} onDrop={(dropX, dropY) => { const target = floorSlotAt(dropX, dropY); if (target !== null) { dispatch({ type: 'stage-pack', pack: index, slot: target }); setChosenSlot(target); } }} />; })}
+        {shelfSlots(stockPacks(state)).map(slot => { const index = slot.index; const remaining = availablePack(state, index).length; return remaining > 0 && <DraggablePack key={`shelf-${index}`} rect={slot} separated stock items={availablePack(state, index)} label={`${ITEM_NAMES[itemKind(availablePack(state, index)[0])]} 묶음 ${index + 1}, ${remaining}개 바닥에 놓기`} count={remaining} scale={scale} onDrag={n => setDragSource(n ? 'shelf' : null)} onTap={() => {}} onDrop={(dropX, dropY) => { const target = floorSlotAt(dropX, dropY); if (target !== null) { dispatch({ type: 'stage-pack', pack: index, slot: target }); setChosenSlot(target); } }} />; })}
 
       </> : <>
         <View pointerEvents="none" style={at(-18, 220, 130, 15)}><View style={styles.sideShelf} /></View>

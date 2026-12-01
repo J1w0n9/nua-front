@@ -6,7 +6,7 @@ export const PORTRAIT_BASKET = BASKET;
 export const shelfSlots = (packs: readonly number[]) => packs.map((index, slot) => ({
   index,
   x: 36 + slot % 2 * 172,
-  y: 147 + 28 + Math.floor(slot / 2) * 75,
+  y: 147 + 22 + Math.floor(slot / 2) * 80,
   w: 146,
   h: 74,
 }));

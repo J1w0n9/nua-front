@@ -190,3 +190,7 @@ test('leaving or restarting retains earned progress but cannot bypass a locked k
  }
  for(const invalid of [-1,NaN,Infinity,1.5])assert.deepEqual(createInitialState(invalid),initialState);
 });
+
+test('opened order stays visible for three seconds before continuing',()=>{
+ assert.equal(transitionDelay(4),3000);
+});

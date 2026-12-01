@@ -228,7 +228,7 @@ export function transitionDelay(screen: number): number | null {
   if ([1, 2].includes(screen)) return 2000;
   if (screen === 24) return 3200;
   if ([15, 19].includes(screen)) return 4500;
-  if (screen === 4) return 4000;
+  if (screen === 4) return 3000;
   if (screen === 23) return 3000;
   if (screen === 3) return ORDER_MOVE_MS + ORDER_OPEN_MS + 600;
   if (screen === 5) return 1200;
