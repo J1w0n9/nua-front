@@ -48,7 +48,7 @@ export function FruitStoreScene(_props: GameSceneProps) {
     return () => clearTimeout(timer);
   }, [state.screen, preview, active, orderOpen]);
   useEffect(() => {
-    if (!preview && isShelf(state.screen)) AccessibilityInfo.announceForAccessibility(`바구니: ${describeItems(state.selected)}. 주문: ${describeCounts(orderFor(state))}.`);
+    if (!preview && isShelf(state.screen)) AccessibilityInfo.announceForAccessibility(`봉지: ${describeItems(state.selected)}. 주문: ${describeCounts(orderFor(state))}.`);
   }, [state.selected.length, state.screen, preview]);
 
   const previewOrder = orderFor({ ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex });

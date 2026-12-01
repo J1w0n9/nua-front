@@ -1,3 +1,4 @@
+import { OceanLife } from './OceanLife';
 import { Image, Pressable, View } from 'react-native';
 import { GameBubble } from '@/components/GameBubble';
 import { GameText } from '@/components/GameText';
@@ -9,8 +10,9 @@ export function ItemSelection({ state, wide, dispatch, onExit }: { state: State;
   const width = wide ? 1100 : 390, height = wide ? 619 : 844;
   return <View testID="shell-item-selection" style={{ width, height }}>
     {!wide && <Image source={ART.ocean} resizeMode="cover" style={{ position: 'absolute', width, height }} />}
+    <OceanLife width={width} height={height} />
     <Button label="게임 선택으로 돌아가기" text="‹" x={10} y={28} w={54} h={54} onPress={onExit} />
-    <GameBubble label="가게에 놓을 물품을 골라 주세요. 여러 종류를 골라도 돼요." tail="bottom" style={{ position: 'absolute', left: width / 2 - 110, top: 100, width: 220, height: 70 }}>
+    <GameBubble label="손님이 주문할 물품을 골라 주세요. 여러 종류를 골라도 돼요." tail="bottom" style={{ position: 'absolute', left: width / 2 - 110, top: 100, width: 220, height: 70 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 20 }}><GameText style={{ fontSize: 32, color: '#148AA7' }}>☝</GameText><SeaItem kind="fish" size={45} /><GameText style={{ fontSize: 32, color: '#148AA7' }}>✓</GameText></View>
     </GameBubble>
     {ITEM_KINDS.map((kind, i) => {
@@ -22,6 +24,6 @@ export function ItemSelection({ state, wide, dispatch, onExit }: { state: State;
         {selected && <GameText style={{ position: 'absolute', right: 6, bottom: 0, fontSize: 32, color: '#009A87' }}>✓</GameText>}
       </Pressable>;
     })}
-    <Button label="고른 물품으로 가게 시작" text="✓" x={width / 2 - 55} y={wide ? 480 : 705} w={110} h={70} yellow disabled={state.kinds.length === 0} onPress={() => dispatch({ type: 'start' })} />
+    <Button label="고른 물품으로 가게 시작" text="✓" x={width / 2 - 55} y={wide ? 480 : 705} w={110} h={70} yellow disabled={state.kinds.length === 0} onPress={() => dispatch({ type: 'start', seed: Math.floor(Math.random() * 4294967296) })} />
   </View>;
 }

@@ -1,3 +1,4 @@
+import { scatterPack } from './packLayout';
 import { FONT } from '@/theme';
 import { GameText as Text } from '@/components/GameText';
 import { ITEM_KINDS, itemKind, type ItemKind, type Counts } from './game';
@@ -24,34 +25,41 @@ export function Shell({ size = 48 }: { size?: number }) {
   </Svg>;
 }
 
+// Only in-game merchandise uses these stickers; home icons and sharks keep their artwork.
+const ITEM_ART: Record<ItemKind, number> = {
+  shell: require('../../assets/shellstore/items/shell.png'),
+  pufferfish: require('../../assets/shellstore/items/pufferfish.png'),
+  clownfish: require('../../assets/shellstore/items/clownfish.png'),
+  fish: require('../../assets/shellstore/items/fish.png'),
+  seaweed: require('../../assets/shellstore/items/seaweed.png'),
+};
+
 /** Distinct silhouettes as well as colors help children recognize each kind. */
 export function SeaItem({ kind, size = 48 }: { kind: ItemKind; size?: number }) {
-  const id = useId();
-  if (kind === 'shell') return <Shell size={size} />;
-  if (kind === 'fish') return <Svg width={size} height={size} viewBox="0 0 64 64"><Path d="M40 25L57 14Q61 32 57 50L40 39" fill="#FFB44B" stroke="white" strokeWidth="5" strokeLinejoin="round" /><Ellipse cx="26" cy="32" rx="23" ry="19" fill="#FFCE58" stroke="white" strokeWidth="5" /><Path d="M27 15Q19 32 27 49M37 18Q30 32 37 46" stroke="#FF9E39" strokeWidth="5" fill="none" /><Circle cx="15" cy="29" r="4" fill="#173D7A" /><Circle cx="14" cy="28" r="1.3" fill="white" /><Ellipse cx="12" cy="37" rx="4" ry="2.5" fill="#FF8C9D" /><Path d="M16 36Q19 40 22 36" stroke="#173D7A" strokeWidth="2" fill="none" strokeLinecap="round" /></Svg>;
-  if (kind === 'seaweed') return <Svg width={size} height={size} viewBox="0 0 64 64"><Path d="M29 57Q6 50 13 37Q22 30 12 17Q8 6 18 7Q35 16 28 33Q23 42 31 46Q39 34 34 23Q27 10 39 6Q52 3 46 23Q42 34 47 39Q51 28 57 33Q62 51 38 57Z" fill="#62D99A" stroke="white" strokeWidth="5" strokeLinejoin="round" /><Path d="M31 53Q24 38 19 20M35 52Q43 38 40 16" fill="none" stroke="#26AF84" strokeWidth="3" strokeLinecap="round" /><Circle cx="25" cy="46" r="2.5" fill="#174B67" /><Circle cx="40" cy="46" r="2.5" fill="#174B67" /><Path d="M30 50Q33 54 36 50" fill="none" stroke="#174B67" strokeWidth="2" strokeLinecap="round" /></Svg>;
-
-  return <Svg width={size} height={size} viewBox="0 0 64 64">
-    <Defs><LinearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%"><Stop stopColor={kind === 'pearl' ? '#FFFFFF' : '#FFC36B'} /><Stop offset="1" stopColor={kind === 'pearl' ? '#B8A4EF' : '#FF7C37'} /></LinearGradient></Defs>
-    {kind === 'pearl' ? <><Circle cx="32" cy="33" r="25" fill={`url(#${id})`} stroke="white" strokeWidth="5" /><Circle cx="32" cy="33" r="22" fill="none" stroke="#B6B9EF" strokeWidth="2" /><Ellipse cx="24" cy="22" rx="9" ry="6" fill="white" /><Path d="M42 41Q38 48 28 47" fill="none" stroke="#E6DEFF" strokeWidth="4" strokeLinecap="round" /></> : <><Path d="M27 56V40Q10 40 10 25V20M28 31V12M30 46Q49 46 49 30V22M28 26Q43 26 43 10M13 30L6 28M49 35L58 29M34 56H23" fill="none" stroke="white" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" /><Path d="M27 56V40Q10 40 10 25V20M28 31V12M30 46Q49 46 49 30V22M28 26Q43 26 43 10M13 30L6 28M49 35L58 29M34 56H23" fill="none" stroke={`url(#${id})`} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" /><Circle cx="26" cy="14" r="2" fill="#FFF5C7" /></>}
-  </Svg>;
+  return <Image testID="sea-item-image" source={ITEM_ART[kind]} style={{ width: size, height: size }} resizeMode="contain" accessible={false} />;
 }
 
 export function ItemCounts({ counts, size = 28 }: { counts: Counts; size?: number }) {
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>{ITEM_KINDS.filter(kind => counts[kind] > 0).map(kind => <View key={kind} style={{ alignItems: 'center' }}><SeaItem kind={kind} size={size} /><Text style={{ color: '#143A9F', fontSize: size * .55, fontWeight: '900' }}>×{counts[kind]}</Text></View>)}</View>;
 }
 
-export function ShellPack({ count, items, width = 94, height = 58, badge = false, separated = false }: { count: number; items?: readonly number[]; width?: number; height?: number; badge?: boolean; separated?: boolean }) {
+export function ShellPack({ count, items, width = 94, height = 58, badge = false, separated = false, scatterSeed }: { count: number; items?: readonly number[]; width?: number; height?: number; badge?: boolean; separated?: boolean; scatterSeed?: number }) {
   const n = Math.max(0, count);
+  if (scatterSeed !== undefined && n <= 6) {
+    return <View pointerEvents="none" style={{ width, height }}>{scatterPack(n, width, height, scatterSeed).map(({ x, y, size }, i) =>
+      <View key={items?.[i] ?? i} style={{ position: 'absolute', left: x, top: y }}><SeaItem kind={items ? itemKind(items[i]) : 'shell'} size={size} /></View>
+    )}</View>;
+  }
   if (separated) {
     const columns = Math.min(n, n > 9 ? 5 : 3);
     const rows = Math.ceil(n / Math.max(1, columns));
-    const size = Math.min(38, width / Math.max(1, columns), height / Math.max(1, rows));
+    const gap = 3;
+    const size = Math.min(38, (width - (columns - 1) * gap) / Math.max(1, columns), (height - (rows - 1) * gap) / Math.max(1, rows));
     return <View pointerEvents="none" style={{ width, height }}>
       {Array.from({ length: n }, (_, i) => {
         const row = Math.floor(i / columns);
         const cells = Math.min(columns, n - row * columns);
-        return <View key={i} style={{ position: 'absolute', left: (width - cells * size) / 2 + (i % columns) * size, top: row * size }}><SeaItem kind={items ? itemKind(items[i]) : 'shell'} size={size} /></View>;
+        return <View key={i} style={{ position: 'absolute', left: (width - cells * size - (cells - 1) * gap) / 2 + (i % columns) * (size + gap), top: height - rows * size - (rows - 1) * gap + row * (size + gap) }}><SeaItem kind={items ? itemKind(items[i]) : 'shell'} size={size} /></View>;
       })}
     </View>;
   }
@@ -92,16 +100,23 @@ export function Coin({ size = 32 }: { size?: number }) {
   return <Svg width={size} height={size} viewBox="0 0 40 40"><Defs><LinearGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%"><Stop stopColor="#FFF074" /><Stop offset="1" stopColor="#FF9900" /></LinearGradient></Defs><Circle cx="20" cy="20" r="18" fill="#FFB600" stroke="#B65B09" strokeWidth="2.5" /><Circle cx="20" cy="20" r="14" fill={`url(#${id})`} stroke="#FFF192" strokeWidth="2" /><Path d="M20 9L24 16L31 17L26 23L27 30L20 27L13 30L14 23L9 17L16 16Z" fill="#FFBE23" stroke="#FFF58B" strokeWidth="1.5" /></Svg>;
 }
 
-export function ShelfArt({ rows = 3 }: { rows?: number }) {
+export function AquariumArt() {
   const id = useId();
-  return <Svg width={360} height={266} viewBox="0 0 360 266">
-    <Defs><LinearGradient id={`${id}a`} x1="0%" y1="0%" x2="0%" y2="100%"><Stop stopColor="#C9A7FF" /><Stop offset="1" stopColor="#427FF7" /></LinearGradient><LinearGradient id={`${id}b`} x1="0%" y1="0%" x2="100%" y2="100%"><Stop stopColor="#00BDF3" /><Stop offset="1" stopColor="#0066D4" /></LinearGradient><LinearGradient id={`${id}c`} x1="0%" y1="0%" x2="0%" y2="100%"><Stop stopColor="#FFF6B1" /><Stop offset="1" stopColor="#FFD46A" /></LinearGradient></Defs>
-    <Path d="M20 65Q20 18 70 26Q105 -3 145 14Q180 -9 216 12Q258 -1 288 28Q339 18 340 65Z" fill={`url(#${id}a)`} stroke="white" strokeWidth="5" />
-    <Rect x="12" y="48" width="336" height="208" rx="30" fill={`url(#${id}b)`} stroke="#81F2FF" strokeWidth="8" />
-    {Array.from({ length: rows }, (_, i) => 40 + (i + 1) * 192 / rows).map(y => <G key={y}><Path d={`M24 ${y}Q25 ${y - 15} 42 ${y - 15}H318Q337 ${y - 15} 338 ${y}V${y + 9}H24Z`} fill={`url(#${id}c)`} /><Rect x="24" y={y + 7} width="314" height="7" rx="3" fill="#6BEAFF" /></G>)}
-    <Path d="M16 249V75Q16 47 33 48M345 249V75Q345 47 328 48" stroke="#A4F6FF" strokeWidth="12" fill="none" strokeLinecap="round" />
-    <Path d="M74 20L79 31L92 30L83 40L88 53L74 47L63 55L65 41L55 33L69 31Z" fill="#FF91D4" stroke="#FFBBE7" strokeWidth="3" />
-    <Circle cx="280" cy="44" r="6" fill="#D9EEFF" opacity=".5" /><Circle cx="295" cy="33" r="4" fill="white" opacity=".6" />
+  return <Svg testID="shell-stock-shelf" width={360} height={276} viewBox="0 0 360 276">
+    <Defs>
+      <LinearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%"><Stop stopColor="#C5FFFF" stopOpacity=".64" /><Stop offset=".5" stopColor="#5EE7F4" stopOpacity=".4" /><Stop offset="1" stopColor="#0E97D5" stopOpacity=".65" /></LinearGradient>
+      <LinearGradient id={id + '-sand'} x1="0%" y1="0%" x2="0%" y2="100%"><Stop stopColor="#FFF1BF" /><Stop offset="1" stopColor="#E8C98B" /></LinearGradient>
+    </Defs>
+    <Rect x="12" y="8" width="336" height="258" rx="29" fill={`url(#${id})`} stroke="#E5FFFF" strokeWidth="6" />
+    <Path d="M18 27Q55 23 91 27T163 27T235 27T342 27" fill="none" stroke="#D9FFFF" strokeWidth="3" opacity=".8" />
+    <Path d="M19 253Q71 245 120 252T220 253T341 251V250Q341 264 321 264H39Q19 264 19 253Z" fill={`url(#${id}-sand)`} />
+    <Path d="M34 259Q28 245 35 232M35 251Q44 242 39 235M326 260Q337 240 328 224M330 247Q317 241 322 232" fill="none" stroke="#42BBA3" strokeWidth="5" strokeLinecap="round" opacity=".8" />
+    {[[49,257,7],[76,260,5],[113,257,6],[179,260,8],[238,257,5],[288,260,7],[312,255,5]].map(([x,y,r], i) => <Ellipse key={x} cx={x} cy={y} rx={r} ry={r * .55} fill={['#BEB5EB', '#83C9D7', '#F3D495'][i % 3]} />)}
+    <Path d="M28 86V48Q28 23 49 23H118M28 106V125M330 71V150" fill="none" stroke="white" strokeWidth="6" strokeLinecap="round" opacity=".6" />
+    <Rect x="12" y="8" width="336" height="15" rx="7" fill="#AFF7F8" stroke="#F0FFFF" strokeWidth="3" />
+    <Path d="M31 13H329" stroke="white" strokeWidth="2" strokeLinecap="round" />
+    <Path d="M38 269H322" stroke="#64C5DF" strokeWidth="8" strokeLinecap="round" />
+    {[[27,177,4],[335,110,5],[22,156,2.5],[337,91,2.5]].map(([x,y,r]) => <Circle key={y} cx={x} cy={y} r={r} fill="#D9FFFF22" stroke="#ECFFFF" strokeWidth="1.3" />)}
   </Svg>;
 }
 
@@ -122,11 +137,23 @@ export function Register() {
 }
 
 export function BasketArt({ count, items, width = 130, height = 94, showCount = true }: { count: number; items?: readonly number[]; width?: number; height?: number; showCount?: boolean }) {
-  return <View style={{ width, height }} pointerEvents="none">
-    <Svg width={width} height={height} viewBox="0 0 130 94" style={StyleSheet.absoluteFill}><Path d="M31 28L39 6H95L103 28" stroke="#009E98" strokeWidth="6" fill="none" /><Path d="M7 31L20 85Q65 100 112 85L125 31Z" fill="#00C8B5" stroke="#75FFF0" strokeWidth="4" /></Svg>
-    <View style={{ position: 'absolute', top: items ? -12 : 2, left: 14 }}><ShellPack count={count} items={items} width={width - 28} height={46} separated={!!items} badge={false} /></View>
-    <Svg width={width} height={height} viewBox="0 0 130 94" style={StyleSheet.absoluteFill}><Path d="M12 46L20 85Q65 100 112 85L120 46Z" fill="#07C8B8" stroke="#73FFEE" strokeWidth="3" /><Rect x="5" y="37" width="120" height="13" rx="6" fill="#61F5DB" stroke="#C8FFEF" strokeWidth="3" />{[26,43,86,103].map(x=><Path key={x} d={`M${x} 58L${x + 1} 73`} stroke="#009D99" strokeWidth="6" strokeLinecap="round" />)}<Ellipse cx="64" cy="70" rx="13" ry="9" fill="#D8FFFF" /><Path d="M75 70L85 63V77Z" fill="#D8FFFF" /></Svg>
-    {showCount && <View style={{ position: 'absolute', left: (width - 44) / 2, top: 34 }}><OutlinedLabel text={String(count)} width={44} height={26} fontSize={22} pill /></View>}
+  const id = useId();
+  return <View testID="shell-water-bag" style={{ width, height }} pointerEvents="none">
+    <Svg width={width} height={height} viewBox="0 0 130 94" style={StyleSheet.absoluteFill}>
+      <Defs><LinearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%"><Stop stopColor="#F1FFFF" stopOpacity=".65" /><Stop offset="1" stopColor="#8EE8F5" stopOpacity=".35" /></LinearGradient></Defs>
+      <Path d="M42 4Q64 13 88 4L81 25Q109 43 116 68Q122 88 103 90H27Q9 88 14 68Q20 43 49 25Z" fill={`url(#${id})`} stroke="#EDFFFF" strokeWidth="3" strokeLinejoin="round" />
+      <Path d="M23 49Q43 45 65 50T108 49L115 69Q120 86 102 87H28Q11 85 17 68Z" fill="#66E1ED" fillOpacity=".6" />
+      <Path d="M23 49Q43 45 65 50T108 49" fill="none" stroke="#CAFFFF" strokeWidth="2" />
+      <Path d="M47 8L55 23M82 8L75 23M65 11V22" stroke="#C1F4FD" strokeWidth="2" strokeLinecap="round" />
+    </Svg>
+    <View style={{ position: 'absolute', top: height * .36, left: width * .2 }}><ShellPack count={count} items={items} width={width * .6} height={height * .43} separated badge={false} /></View>
+    <Svg width={width} height={height} viewBox="0 0 130 94" style={StyleSheet.absoluteFill}>
+      <Path d="M48 25Q65 29 82 25" fill="none" stroke="#F5C748" strokeWidth="5" strokeLinecap="round" />
+      <Path d="M80 25Q97 14 95 27Q91 35 80 25L93 36" fill="none" stroke="#FFE58A" strokeWidth="3" strokeLinecap="round" />
+      <Path d="M37 37Q25 49 22 64M21 72Q20 80 28 82M105 59L109 72" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" opacity=".8" />
+      <Path d="M21 83L34 76M109 83L97 77" stroke="#C9F4FF" strokeWidth="2" strokeLinecap="round" />
+    </Svg>
+    {showCount && <View style={{ position: 'absolute', left: (width - 36) / 2, top: height - 22 }}><OutlinedLabel text={String(count)} width={36} height={22} fontSize={19} pill /></View>}
   </View>;
 }
 

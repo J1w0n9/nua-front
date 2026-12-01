@@ -1,17 +1,14 @@
-import { ITEM_KINDS, DEFAULT_KINDS, type ItemKind } from './game';
 import { containsPoint } from './interaction';
 
 export const WEB_STAGE = { width: 1100, height: 619 };
-export const WEB_SHELF = { x: 25, y: 95, w: 486, h: 359.1 };
-export const webPacks = (kinds: readonly ItemKind[]) => kinds.flatMap((kind, row) => [0, 1, 2].map(column => ({
-  index: ITEM_KINDS.indexOf(kind) * 3 + column,
-  quantity: column + 1,
-  x: 61 + column * 140.4,
-  y: 95 + (40 + (row + 1) * 192 / kinds.length - Math.min(48, 192 / kinds.length - 4) + 1) * 1.35,
-  w: 126.9,
-  h: Math.min(58, 192 / kinds.length - 4) * 1.35,
-})));
-export const WEB_PACKS = webPacks(DEFAULT_KINDS);
+export const WEB_SHELF = { x: 25, y: 75, w: 522, h: 400.2 };
+export const webPacks = (packs: readonly number[]) => packs.map((index, slot) => ({
+  index,
+  x: WEB_SHELF.x + (21 + slot % 2 * 172) * 1.45,
+  y: WEB_SHELF.y + (28 + Math.floor(slot / 2) * 75) * 1.45,
+  w: 211.7,
+  h: 107.3,
+}));
 export const WEB_FLOOR = { x: 25, y: 480, w: 660, h: 112 };
 export const WEB_FLOOR_SLOTS = Array.from({ length: 6 }, (_, i) => ({ x: 32 + i * 108, y: 492, w: 100, h: 90 }));
 export const WEB_BASKET = { x: 715, y: 425, w: 160, h: 116 };

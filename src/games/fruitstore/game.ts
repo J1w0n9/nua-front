@@ -1,23 +1,25 @@
-export const ITEM_KINDS = ['shell', 'coral', 'pearl', 'fish', 'seaweed'] as const;
+export const ITEM_KINDS = ['shell', 'pufferfish', 'clownfish', 'fish', 'seaweed'] as const;
 export type ItemKind = typeof ITEM_KINDS[number];
 export type Counts = Record<ItemKind, number>;
-export const ITEM_NAMES: Record<ItemKind, string> = { shell: '조개', coral: '산호', pearl: '진주', fish: '물고기', seaweed: '해초' };
-export const DEFAULT_KINDS: readonly ItemKind[] = ['shell', 'coral', 'pearl'];
-export const emptyCounts = (): Counts => ({ shell: 0, coral: 0, pearl: 0, fish: 0, seaweed: 0 });
+export const ITEM_NAMES: Record<ItemKind, string> = { shell: '조개', pufferfish: '복어', clownfish: '니모', fish: '물고기', seaweed: '해초' };
+export const DEFAULT_KINDS: readonly ItemKind[] = ['shell', 'pufferfish', 'clownfish'];
+export const emptyCounts = (): Counts => ({ shell: 0, pufferfish: 0, clownfish: 0, fish: 0, seaweed: 0 });
 export const ORDERS: readonly Counts[] = [
-  { shell: 2, coral: 3, pearl: 1, fish: 0, seaweed: 0 }, { shell: 1, coral: 2, pearl: 2, fish: 0, seaweed: 0 },
-  { shell: 3, coral: 1, pearl: 2, fish: 0, seaweed: 0 }, { shell: 2, coral: 2, pearl: 3, fish: 0, seaweed: 0 },
+  { shell: 2, pufferfish: 1, clownfish: 1, fish: 0, seaweed: 0 }, { shell: 3, pufferfish: 2, clownfish: 2, fish: 0, seaweed: 0 },
+  { shell: 4, pufferfish: 3, clownfish: 3, fish: 0, seaweed: 0 }, { shell: 5, pufferfish: 4, clownfish: 4, fish: 0, seaweed: 0 },
 ];
-export const ORDER_SIZES = ORDERS.map(order => order.shell + order.coral + order.pearl);
-// Each shelf row contains one kind, with one-, two-, and three-item bundles.
-export const SHELL_PACKS = [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3] as const;
-export const itemKind = (id: number): ItemKind => ITEM_KINDS[Math.floor(id / 6)];
+export const ORDER_SIZES = ORDERS.map(order => order.shell + order.pufferfish + order.clownfish);
+// Stable item IDs are independent of where a bundle appears on the shelf.
+export const PACK_SIZES = [1, 4, 2, 5, 3, 6] as const;
+export const ITEMS_PER_KIND = PACK_SIZES.reduce<number>((sum, size) => sum + size, 0);
+export const SHELL_PACKS = ITEM_KINDS.flatMap(() => [...PACK_SIZES]);
+export const itemKind = (id: number): ItemKind => ITEM_KINDS[Math.floor(id / ITEMS_PER_KIND)];
 export const countItems = (ids: readonly number[]): Counts => ids.reduce<Counts>((counts, id) => {
   counts[itemKind(id)]++; return counts;
-}, { shell: 0, coral: 0, pearl: 0, fish: 0, seaweed: 0 });
+}, { shell: 0, pufferfish: 0, clownfish: 0, fish: 0, seaweed: 0 });
 export const describeCounts = (counts: Counts) => ITEM_KINDS.filter(kind => counts[kind] > 0).map(kind => `${ITEM_NAMES[kind]} ${counts[kind]}개`).join(', ');
 export const describeItems = (ids: readonly number[]) => describeCounts(countItems(ids));
-export const orderItems = (order: Counts) => ITEM_KINDS.flatMap((kind, i) => Array.from({ length: order[kind] }, (_, n) => i * 6 + n));
+export const orderItems = (order: Counts) => ITEM_KINDS.flatMap((kind, i) => Array.from({ length: order[kind] }, (_, n) => i * ITEMS_PER_KIND + n));
 export const orderMatches = (ids: readonly number[], order: Counts) => {
   const counts = countItems(ids); return ITEM_KINDS.every(kind => counts[kind] === order[kind]);
 };
@@ -36,6 +38,7 @@ export const REWARD = 3;
 export type Correction = 'excess' | 'short' | null;
 export type State = {
   screen: number;
+  stockSeed: number;
   kinds: ItemKind[];
   selected: number[];
   floor: number[][];
@@ -46,7 +49,7 @@ export type State = {
 /** Reward screens still show the order just completed, not the next customer's order. */
 export const orderFor = (state: Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds'>>): Counts => {
   const customer = Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
-  const amounts = [ORDERS[customer].shell, ORDERS[customer].coral, ORDERS[customer].pearl];
+  const amounts = [ORDERS[customer].shell, ORDERS[customer].pufferfish, ORDERS[customer].clownfish];
   const counts = emptyCounts();
   (state.kinds ?? DEFAULT_KINDS).forEach((kind, row) => { counts[kind] = amounts[row % amounts.length]; });
   return counts;
@@ -55,7 +58,7 @@ export const orderSize = (state: Pick<State, 'screen' | 'completed'> & Partial<P
 
 export type Action =
   | { type: 'toggle-kind'; kind: ItemKind }
-  | { type: 'start' }
+  | { type: 'start'; seed?: number }
   | { type: 'advance'; fromScreen: number }
   | { type: 'stage-pack'; pack: number; slot: number }
   | { type: 'move-floor'; from: number; to: number }
@@ -70,9 +73,33 @@ export type Action =
   | { type: 'restart' };
 
 export const emptyFloor = (): number[][] => Array.from({ length: 6 }, () => []);
-export const initialState: State = { screen: -1, kinds: [], selected: [], floor: emptyFloor(), completed: 0, coins: 0, correction: null };
+export const initialState: State = { screen: -1, stockSeed: 0, kinds: [], selected: [], floor: emptyFloor(), completed: 0, coins: 0, correction: null };
+/** Random order per visit/customer, stable while dragging or reviewing an order. */
+export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' | 'stockSeed'>): number[] {
+  if (!state.kinds.length) return [];
+  const customer = Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
+  const order = orderFor(state);
+  const packs = Array.from({ length: 6 }, (_, slot) => {
+    const kind = state.kinds[slot % state.kinds.length];
+    const kindIndex = ITEM_KINDS.indexOf(kind);
+    const offset = (customer + kindIndex) % 3;
+    const large = [3, 5, 1]; // sizes 5, 6, 4, rotated between kinds and customers
+    const sequence = [large[offset], 0, large[(offset + 1) % 3], 2, large[(offset + 2) % 3], 4];
+    // Keep every bundle unique while guaranteeing enough stock even with five kinds.
+    const sufficient = sequence.findIndex(pack => PACK_SIZES[pack] >= order[kind]);
+    [sequence[0], sequence[sufficient]] = [sequence[sufficient], sequence[0]];
+    return kindIndex * PACK_SIZES.length + sequence[Math.floor(slot / state.kinds.length)];
+  });
+  let random = (state.stockSeed ^ Math.imul(customer + 1, 0x9e3779b9)) >>> 0;
+  for (let i = packs.length - 1; i > 0; i--) {
+    random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
+    const j = Math.floor(random / 4294967296 * (i + 1));
+    [packs[i], packs[j]] = [packs[j], packs[i]];
+  }
+  return packs;
+}
 export const availablePack = (state: State, pack: number) => {
-  if (!Number.isInteger(pack) || pack < 0 || pack >= SHELL_PACKS.length || !state.kinds.includes(ITEM_KINDS[Math.floor(pack / 3)])) return [];
+  if (!Number.isInteger(pack) || pack < 0 || pack >= SHELL_PACKS.length || !stockPacks(state).includes(pack)) return [];
   const occupied = new Set([...state.selected, ...state.floor.flat()]);
   return packShells(pack).filter(id => !occupied.has(id));
 };
@@ -113,7 +140,7 @@ export function gameReducer(state: State, action: Action): State {
     const kinds = state.kinds.includes(action.kind) ? state.kinds.filter(kind => kind !== action.kind) : ITEM_KINDS.filter(kind => state.kinds.includes(kind) || kind === action.kind);
     return { ...state, kinds };
   }
-  if (action.type === 'start') return state.screen === -1 && state.kinds.length > 0 ? { ...state, screen: 0 } : state;
+  if (action.type === 'start') return state.screen === -1 && state.kinds.length > 0 ? { ...state, screen: 0, stockSeed: (action.seed ?? state.stockSeed) >>> 0 } : state;
   if (action.type === 'restart') return { ...initialState, selected: [], floor: emptyFloor() };
   if (action.type === 'stage-pack') {
     if (!isShelf(state.screen)) return state;
@@ -183,14 +210,22 @@ export function gameReducer(state: State, action: Action): State {
   return state;
 }
 
+// Leave a visible pause after handover animations before changing the scene.
+export const ORDER_MOVE_MS = 1000;
+export const ORDER_OPEN_MS = 600;
+export const BASKET_MOVE_MS = 1000;
+
 export function transitionDelay(screen: number): number | null {
-  if ([0, 1, 2].includes(screen)) return 1100;
+  if (screen === 0) return 1400;
+  if ([1, 2].includes(screen)) return 2000;
   if (screen === 24) return 1800;
   if ([15, 19].includes(screen)) return 4500;
-  if ([4, 23].includes(screen)) return 3000;
-  if (screen === 3) return 850;
-  if ([5, 6, 11].includes(screen)) return 650;
-  if (screen === 13) return 900;
+  if (screen === 4) return 4000;
+  if (screen === 23) return 3000;
+  if (screen === 3) return ORDER_MOVE_MS + ORDER_OPEN_MS + 600;
+  if (screen === 5) return 1200;
+  if (screen === 6) return 2000;
+  if ([11, 13].includes(screen)) return BASKET_MOVE_MS + 800;
   if (isSuccess(screen)) return 2500;
   return null;
 }
