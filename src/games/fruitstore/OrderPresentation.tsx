@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable, View } from 'react-native';
 import { GameText } from '@/components/GameText';
-import { GlossyButton, ItemCounts, ShellPack } from './PortraitArt';
-import { describeCounts, orderItems, type Counts } from './game';
+import { GlossyButton, ItemCounts } from './PortraitArt';
+import { describeCounts, type Counts } from './game';
 
 /** One card, one coordinate system: hand → counter → centered order. */
 export function OrderPresentation({ scene, wide, order, preview, review, onConfirm }: { scene: number; wide: boolean; order: Counts; preview: boolean; review: boolean; onConfirm: () => void }) {
@@ -25,10 +25,8 @@ export function OrderPresentation({ scene, wide, order, preview, review, onConfi
     });
     return () => { disposed = true; x.stopAnimation(); y.stopAnimation(); scale.stopAnimation(); };
   }, [x, y, scale, targetX, targetY, targetScale, preview]);
-  const items = orderItems(order);
   return <Animated.View testID="shell-order-paper" style={{ position: 'absolute', left: frame.x, top: frame.y, width: frame.w, height: frame.h, transform: [{ translateX: x }, { translateY: y }, { scale }], borderRadius: 28, borderWidth: 4, borderColor: 'white', backgroundColor: '#EEFCFF', padding: 20, alignItems: 'center', gap: 16, boxShadow: '0 6px 0 #74CFE2' }}>
     <View accessible accessibilityLabel={describeCounts(order)}><ItemCounts counts={order} size={48} /></View>
-    <ShellPack count={items.length} items={items} width={frame.w - 50} height={wide ? 105 : 80} separated />
     {review && <Pressable accessibilityRole="button" accessibilityLabel={`${describeCounts(order)} 주문 확인`} onPress={onConfirm} style={{ position: 'absolute', right: 18, bottom: 12, width: 64, height: 52 }}><GlossyButton width={64} height={52} /><GameText style={{ position: 'absolute', width: 64, textAlign: 'center', fontSize: 33, color: 'white', top: 2 }}>✓</GameText></Pressable>}
   </Animated.View>;
 }
