@@ -3,7 +3,7 @@ import { CompletedModel } from './CompletedModel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { useSharedValue } from 'react-native-reanimated';
+import { runOnJS, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Path, Svg } from 'react-native-svg';
 
@@ -303,21 +303,14 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
     [flip, placed, pieces, stage.flip]
   );
 
-  // The drag pipeline is anchored to JS: matter-js, hits and the piece table all live here,
-  // so the pan must not pick or hold pieces from the UI thread. Picking happens on touch-down
-  // (onBegin) and is only promoted to a real drag once the gesture activates, so a tap never
-  // moves a piece and a drag never depends on activation order to find its piece.
-  const pendingIndex = useRef(-1);
-
   const pan = Gesture.Pan()
     .minDistance(8)
-    .runOnJS(true)
-    .onBegin((event) => {
+    .onStart((event) => {
       const values = hits.value;
       const index = pickPiece(values, shapes, sizes, event.x, event.y);
 
       if (index < 0 || placedFlags[index]) {
-        pendingIndex.current = -1;
+        activeIndex.value = -1;
         return;
       }
 
@@ -326,18 +319,11 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
       const startX = Math.min(size.width - halfWidth - 2, Math.max(halfWidth + 2, event.x));
       const startY = Math.min(size.height - halfHeight - 2, Math.max(halfHeight + 2, event.y));
 
-      pendingIndex.current = index;
+      activeIndex.value = index;
       grabDX.value = startX - values[index * 4];
       grabDY.value = startY - values[index * 4 + 1];
       touchX.value = startX;
       touchY.value = startY;
-    })
-    .onStart(() => {
-      if (pendingIndex.current < 0) {
-        return;
-      }
-
-      activeIndex.value = pendingIndex.current;
     })
     .onUpdate((event) => {
       const index = activeIndex.value;
@@ -355,8 +341,6 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
     .onEnd(() => {
       const index = activeIndex.value;
 
-      pendingIndex.current = -1;
-
       if (index < 0) {
         return;
       }
@@ -365,11 +349,9 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
       const centerY = touchY.value - grabDY.value;
 
       activeIndex.value = -1;
-      finishDrag(index, centerX, centerY);
+      runOnJS(finishDrag)(index, centerX, centerY);
     })
     .onFinalize(() => {
-      pendingIndex.current = -1;
-
       if (activeIndex.value >= 0) {
         activeIndex.value = -1;
       }
@@ -378,24 +360,22 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
   const longPress = Gesture.LongPress()
     .minDuration(FLIP_HOLD)
     .enabled(stage.flip)
-    .runOnJS(true)
     .onStart((event) => {
       const index = pickPiece(hits.value, shapes, sizes, event.x, event.y);
 
       if (index >= 0 && !placedFlags[index]) {
-        handleHoldIndex(index);
+        runOnJS(handleHoldIndex)(index);
       }
     });
 
   const tap = Gesture.Tap()
     .maxDuration(190)
-    .runOnJS(true)
     .onEnd((event, success) => {
       if (!success) return;
       const index = pickPiece(hits.value, shapes, sizes, event.x, event.y);
 
       if (index >= 0) {
-        handleTapIndex(index);
+        runOnJS(handleTapIndex)(index);
       }
     });
 
