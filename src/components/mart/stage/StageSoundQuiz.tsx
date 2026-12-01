@@ -35,7 +35,8 @@ export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps
       <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
         <OceanProgressPill stepIndex={STEP_INDEX} stepCount={STEP_COUNT} />
       </View>
-      <View className="flex-1 items-center justify-between py-6">
+      {/* 소리 버튼은 화면 위쪽 끝, 보기는 아래쪽 끝에 붙지 않도록 남는 공간을 고르게 나눈다. */}
+      <View className="flex-1 items-center justify-evenly py-6">
         <OceanSoundButton onPress={playWordSound} />
         <View className="w-[280px] gap-3">
           {options.map((option) => {
