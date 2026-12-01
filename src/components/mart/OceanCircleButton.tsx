@@ -162,14 +162,9 @@ export function OceanHomeButton({ onPress, disabled, accessibilityLabel = '돌�
 export function OceanRetryButton({ onPress, disabled, accessibilityLabel = '다시 시도' }: SmallOceanButtonProps) {
   return (
     <OceanCircleButton originX={156} originY={740} boxSize={78} colors={ORANGE_GRADIENT} onPress={onPress} disabled={disabled} accessibilityLabel={accessibilityLabel}>
-      <Path
-        d="M174 762C178.5 754 187 749 196.5 749C210 749 221 760 221 773.5C221 787 210 798 196.5 798C186 798 177 791.5 173.5 782"
-        stroke="white"
-        strokeWidth={3.4}
-        strokeLinecap="round"
-        fill="none"
-      />
-      <Path d="M174 762V750M174 762H186" stroke="white" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      {/* 버튼 중심(195, 779)을 기준으로 반지름 20인 원호와 화살촉을 그려 아이콘이 가운데 오게 한다. */}
+      <Path d="M180.9 764.9A20 20 0 1 1 176.2 785.8" stroke="white" strokeWidth={3.4} strokeLinecap="round" fill="none" />
+      <Path d="M180.9 764.9V753.9M180.9 764.9H191.9" stroke="white" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </OceanCircleButton>
   );
 }
