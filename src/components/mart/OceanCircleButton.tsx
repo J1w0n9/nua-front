@@ -162,22 +162,32 @@ export function OceanHomeButton({ onPress, disabled, accessibilityLabel = '돌�
 export function OceanRetryButton({ onPress, disabled, accessibilityLabel = '다시 시도' }: SmallOceanButtonProps) {
   return (
     <OceanCircleButton originX={156} originY={740} boxSize={78} colors={ORANGE_GRADIENT} onPress={onPress} disabled={disabled} accessibilityLabel={accessibilityLabel}>
-      <Path
-        d="M174 762C178.5 754 187 749 196.5 749C210 749 221 760 221 773.5C221 787 210 798 196.5 798C186 798 177 791.5 173.5 782"
-        stroke="white"
-        strokeWidth={3.4}
-        strokeLinecap="round"
-        fill="none"
-      />
-      <Path d="M174 762V750M174 762H186" stroke="white" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+      {/* 버튼 중심(195, 779)을 기준으로 반지름 20인 원호와 화살촉을 그려 아이콘이 가운데 오게 한다. */}
+      <Path d="M180.9 764.9A20 20 0 1 1 176.2 785.8" stroke="white" strokeWidth={3.4} strokeLinecap="round" fill="none" />
+      <Path d="M180.9 764.9V753.9M180.9 764.9H191.9" stroke="white" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </OceanCircleButton>
   );
 }
 
 /** 카드 안에 들어가는 작은 소리 재생 버튼 (50x50, 파란 그라디언트, 스피커 아이콘). */
-export function OceanSoundButton({ onPress, disabled, accessibilityLabel = '소리 듣기' }: SmallOceanButtonProps) {
+/** 소리 듣기 버튼 (기본 50x50, 파랑 그라디언트). displaySize로 더 크게도 쓸 수 있다. */
+export function OceanSoundButton({
+  onPress,
+  disabled,
+  accessibilityLabel = '소리 듣기',
+  displaySize,
+}: SmallOceanButtonProps & { displaySize?: number }) {
   return (
-    <OceanCircleButton originX={256.5} originY={563} boxSize={50} colors={BLUE_GRADIENT} onPress={onPress} disabled={disabled} accessibilityLabel={accessibilityLabel}>
+    <OceanCircleButton
+      originX={256.5}
+      originY={563}
+      boxSize={50}
+      displaySize={displaySize}
+      colors={BLUE_GRADIENT}
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityLabel={accessibilityLabel}
+    >
       <Path d="M273.833 585.124V590.874H277.666L282.458 594.708V581.291L277.666 585.124H273.833Z" fill="white" />
       <Path
         d="M285.812 584.646C286.69 585.542 287.182 586.746 287.182 588C287.182 589.254 286.69 590.458 285.812 591.354M288.208 582.25C289.73 583.777 290.584 585.844 290.584 588C290.584 590.156 289.73 592.223 288.208 593.75"

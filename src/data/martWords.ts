@@ -143,6 +143,15 @@ export function pickQuizOptions(correctWord: string, count: number): string[] {
   return options.sort(() => Math.random() - 0.5);
 }
 
+/**
+ * 소리 퀴즈에서 들려줄 단어를 고른다. 지금 스테이지 단어만이 아니라 이미 배운 단어(깬 스테이지의
+ * 단어) 중에서 무작위로 골라 복습이 되게 한다. 배운 단어가 없으면 지금 단어가 나온다.
+ */
+export function pickReviewWord(currentWord: string, learnedWords: ReadonlySet<string>): string {
+  const pool = Array.from(new Set([currentWord, ...learnedWords]));
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
 export interface MartJamoSlot {
   jamo: string;
   given: boolean;

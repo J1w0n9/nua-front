@@ -31,7 +31,8 @@ export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizP
       <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
         <OceanProgressPill stepIndex={STEP_INDEX} stepCount={STEP_COUNT} />
       </View>
-      <View className="flex-1 items-center justify-between py-6">
+      {/* 그림은 화면 위쪽 끝, 보기는 아래쪽 끝에 붙지 않도록 남는 공간을 고르게 나눈다. */}
+      <View className="flex-1 items-center justify-evenly py-6">
         <View
           style={{
             width: 260,
