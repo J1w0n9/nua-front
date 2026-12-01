@@ -37,7 +37,7 @@ export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps
       </View>
       {/* 소리 버튼은 화면 위쪽 끝, 보기는 아래쪽 끝에 붙지 않도록 남는 공간을 고르게 나눈다. */}
       <View className="flex-1 items-center justify-evenly py-6">
-        <OceanSoundButton onPress={playWordSound} />
+        <OceanSoundButton displaySize={120} onPress={playWordSound} />
         <View className="w-[280px] gap-3">
           {options.map((option) => {
             const isSelected = selected === option;
