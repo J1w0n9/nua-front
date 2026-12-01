@@ -199,9 +199,8 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
 const SLOT_HEIGHT = 36;
 const SLOT_GAP = 4;
 
-// 오른쪽에 붙는 모음(ㅏ·ㅣ·ㅔ…)과 그 앞 자음은 실제 글자 모양처럼 세로로 긴 칸(두 줄 높이)으로 그린다.
+// 오른쪽에 붙는 모음(ㅏ·ㅣ·ㅔ…)과 그 앞 자음은 같은 너비의 세로로 긴 칸(두 줄 높이)으로 나란히 그린다.
 const SIDE_VOWEL_ROWS = 2;
-const SIDE_VOWEL_WIDTH = 32;
 
 // belowLayout이면 자모 하나당 한 줄(2~3줄), 옆붙는 레이아웃이면 자음 옆에 세로로 긴 모음(두 줄)이
 // 오고 받침이 있으면 그 아래 한 줄(2~3줄) — 그래서 음절마다 줄 수가 다를 수 있다.
@@ -299,7 +298,7 @@ function SyllableBlock({
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: SLOT_GAP }}>
             <View style={{ flex: 1 }}>{choSlot}</View>
-            <View style={{ width: SIDE_VOWEL_WIDTH }}>{jungSlot}</View>
+            <View style={{ flex: 1 }}>{jungSlot}</View>
           </View>
           {jongSlot}
         </>
