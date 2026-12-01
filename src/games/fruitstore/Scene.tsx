@@ -1,4 +1,5 @@
 import { StockCompartments } from './StockCompartments';
+import { OceanActionButton } from './OceanActionButton';
 import { UnlockReward } from './UnlockReward';
 import { ShopDialogue } from './ShopDialogue';
 import { OceanLife } from './OceanLife';
@@ -24,8 +25,9 @@ export const SCREENS = ['손님 도착', '손님 맞이', '주문 받기', '주�
 const at = (left: number, top: number, width?: number, height?: number): ViewStyle => ({ position: 'absolute', left, top, width, height });
 
 export function Button({ label, text, onPress, x, y, w = 252, h = 76, yellow = false, disabled = false }: { label: string; text: string; onPress: () => void; x: number; y: number; w?: number; h?: number; yellow?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [at(x, y, w, h), { opacity: disabled ? .72 : 1, transform: [{ scale: pressed ? .96 : 1 }] }]}>
-    <View pointerEvents="none"><GlossyButton width={w} height={h} yellow={yellow} /><View style={StyleSheet.absoluteFill}><OutlinedLabel text={text} width={w} height={h - 6} fontSize={text.length > 10 ? 22 : text.length > 7 ? 25 : 30} /></View></View>
+  const icon = text === '‹' ? 'back' : text === '✓' ? 'confirm' : null;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [at(x, y, w, h), { opacity: disabled && !icon ? .72 : 1, transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? .96 : 1 }] }]}>
+    <View pointerEvents="none">{icon ? <OceanActionButton icon={icon} width={w} height={h} disabled={disabled} /> : <><GlossyButton width={w} height={h} yellow={yellow} /><View style={StyleSheet.absoluteFill}><OutlinedLabel text={text} width={w} height={h - 6} fontSize={text.length > 10 ? 22 : text.length > 7 ? 25 : 30} /></View></>}</View>
   </Pressable>;
 }
 
