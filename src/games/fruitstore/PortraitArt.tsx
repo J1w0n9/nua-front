@@ -28,6 +28,9 @@ export function Shell({ size = 48 }: { size?: number }) {
 export function SeaItem({ kind, size = 48 }: { kind: ItemKind; size?: number }) {
   const id = useId();
   if (kind === 'shell') return <Shell size={size} />;
+  if (kind === 'fish') return <Svg width={size} height={size} viewBox="0 0 64 64"><Path d="M40 25L57 14Q61 32 57 50L40 39" fill="#FFB44B" stroke="white" strokeWidth="5" strokeLinejoin="round" /><Ellipse cx="26" cy="32" rx="23" ry="19" fill="#FFCE58" stroke="white" strokeWidth="5" /><Path d="M27 15Q19 32 27 49M37 18Q30 32 37 46" stroke="#FF9E39" strokeWidth="5" fill="none" /><Circle cx="15" cy="29" r="4" fill="#173D7A" /><Circle cx="14" cy="28" r="1.3" fill="white" /><Ellipse cx="12" cy="37" rx="4" ry="2.5" fill="#FF8C9D" /><Path d="M16 36Q19 40 22 36" stroke="#173D7A" strokeWidth="2" fill="none" strokeLinecap="round" /></Svg>;
+  if (kind === 'seaweed') return <Svg width={size} height={size} viewBox="0 0 64 64"><Path d="M29 57Q6 50 13 37Q22 30 12 17Q8 6 18 7Q35 16 28 33Q23 42 31 46Q39 34 34 23Q27 10 39 6Q52 3 46 23Q42 34 47 39Q51 28 57 33Q62 51 38 57Z" fill="#62D99A" stroke="white" strokeWidth="5" strokeLinejoin="round" /><Path d="M31 53Q24 38 19 20M35 52Q43 38 40 16" fill="none" stroke="#26AF84" strokeWidth="3" strokeLinecap="round" /><Circle cx="25" cy="46" r="2.5" fill="#174B67" /><Circle cx="40" cy="46" r="2.5" fill="#174B67" /><Path d="M30 50Q33 54 36 50" fill="none" stroke="#174B67" strokeWidth="2" strokeLinecap="round" /></Svg>;
+
   return <Svg width={size} height={size} viewBox="0 0 64 64">
     <Defs><LinearGradient id={id} x1="0%" y1="0%" x2="100%" y2="100%"><Stop stopColor={kind === 'pearl' ? '#FFFFFF' : '#FFC36B'} /><Stop offset="1" stopColor={kind === 'pearl' ? '#B8A4EF' : '#FF7C37'} /></LinearGradient></Defs>
     {kind === 'pearl' ? <><Circle cx="32" cy="33" r="25" fill={`url(#${id})`} stroke="white" strokeWidth="5" /><Circle cx="32" cy="33" r="22" fill="none" stroke="#B6B9EF" strokeWidth="2" /><Ellipse cx="24" cy="22" rx="9" ry="6" fill="white" /><Path d="M42 41Q38 48 28 47" fill="none" stroke="#E6DEFF" strokeWidth="4" strokeLinecap="round" /></> : <><Path d="M27 56V40Q10 40 10 25V20M28 31V12M30 46Q49 46 49 30V22M28 26Q43 26 43 10M13 30L6 28M49 35L58 29M34 56H23" fill="none" stroke="white" strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" /><Path d="M27 56V40Q10 40 10 25V20M28 31V12M30 46Q49 46 49 30V22M28 26Q43 26 43 10M13 30L6 28M49 35L58 29M34 56H23" fill="none" stroke={`url(#${id})`} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" /><Circle cx="26" cy="14" r="2" fill="#FFF5C7" /></>}
@@ -35,7 +38,7 @@ export function SeaItem({ kind, size = 48 }: { kind: ItemKind; size?: number }) 
 }
 
 export function ItemCounts({ counts, size = 28 }: { counts: Counts; size?: number }) {
-  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>{ITEM_KINDS.map(kind => <View key={kind} style={{ alignItems: 'center' }}><SeaItem kind={kind} size={size} /><Text style={{ color: '#143A9F', fontSize: size * .55, fontWeight: '900' }}>×{counts[kind]}</Text></View>)}</View>;
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>{ITEM_KINDS.filter(kind => counts[kind] > 0).map(kind => <View key={kind} style={{ alignItems: 'center' }}><SeaItem kind={kind} size={size} /><Text style={{ color: '#143A9F', fontSize: size * .55, fontWeight: '900' }}>×{counts[kind]}</Text></View>)}</View>;
 }
 
 export function ShellPack({ count, items, width = 94, height = 58, badge = false, separated = false }: { count: number; items?: readonly number[]; width?: number; height?: number; badge?: boolean; separated?: boolean }) {
@@ -89,13 +92,13 @@ export function Coin({ size = 32 }: { size?: number }) {
   return <Svg width={size} height={size} viewBox="0 0 40 40"><Defs><LinearGradient id={id} x1="0%" y1="0%" x2="0%" y2="100%"><Stop stopColor="#FFF074" /><Stop offset="1" stopColor="#FF9900" /></LinearGradient></Defs><Circle cx="20" cy="20" r="18" fill="#FFB600" stroke="#B65B09" strokeWidth="2.5" /><Circle cx="20" cy="20" r="14" fill={`url(#${id})`} stroke="#FFF192" strokeWidth="2" /><Path d="M20 9L24 16L31 17L26 23L27 30L20 27L13 30L14 23L9 17L16 16Z" fill="#FFBE23" stroke="#FFF58B" strokeWidth="1.5" /></Svg>;
 }
 
-export function ShelfArt() {
+export function ShelfArt({ rows = 3 }: { rows?: number }) {
   const id = useId();
   return <Svg width={360} height={266} viewBox="0 0 360 266">
     <Defs><LinearGradient id={`${id}a`} x1="0%" y1="0%" x2="0%" y2="100%"><Stop stopColor="#C9A7FF" /><Stop offset="1" stopColor="#427FF7" /></LinearGradient><LinearGradient id={`${id}b`} x1="0%" y1="0%" x2="100%" y2="100%"><Stop stopColor="#00BDF3" /><Stop offset="1" stopColor="#0066D4" /></LinearGradient><LinearGradient id={`${id}c`} x1="0%" y1="0%" x2="0%" y2="100%"><Stop stopColor="#FFF6B1" /><Stop offset="1" stopColor="#FFD46A" /></LinearGradient></Defs>
     <Path d="M20 65Q20 18 70 26Q105 -3 145 14Q180 -9 216 12Q258 -1 288 28Q339 18 340 65Z" fill={`url(#${id}a)`} stroke="white" strokeWidth="5" />
     <Rect x="12" y="48" width="336" height="208" rx="30" fill={`url(#${id}b)`} stroke="#81F2FF" strokeWidth="8" />
-    {[104,168,232].map(y => <G key={y}><Path d={`M24 ${y}Q25 ${y - 15} 42 ${y - 15}H318Q337 ${y - 15} 338 ${y}V${y + 9}H24Z`} fill={`url(#${id}c)`} /><Rect x="24" y={y + 7} width="314" height="7" rx="3" fill="#6BEAFF" /></G>)}
+    {Array.from({ length: rows }, (_, i) => 40 + (i + 1) * 192 / rows).map(y => <G key={y}><Path d={`M24 ${y}Q25 ${y - 15} 42 ${y - 15}H318Q337 ${y - 15} 338 ${y}V${y + 9}H24Z`} fill={`url(#${id}c)`} /><Rect x="24" y={y + 7} width="314" height="7" rx="3" fill="#6BEAFF" /></G>)}
     <Path d="M16 249V75Q16 47 33 48M345 249V75Q345 47 328 48" stroke="#A4F6FF" strokeWidth="12" fill="none" strokeLinecap="round" />
     <Path d="M74 20L79 31L92 30L83 40L88 53L74 47L63 55L65 41L55 33L69 31Z" fill="#FF91D4" stroke="#FFBBE7" strokeWidth="3" />
     <Circle cx="280" cy="44" r="6" fill="#D9EEFF" opacity=".5" /><Circle cx="295" cy="33" r="4" fill="white" opacity=".6" />
@@ -133,4 +136,8 @@ export function Character({ kind, width, height }: { kind: 'cashier' | 'customer
 
 export function Logo() {
   return <Image source={ART.logo} resizeMode="contain" style={{ width: 310, height: 140 }} />;
+}
+
+export function GroundShadow({ width, height }: { width: number; height: number }) {
+  return <Svg width={width} height={height}><Ellipse cx={width / 2} cy={height / 2} rx={width / 2} ry={height / 2} fill="#9C743B" opacity={.22} /></Svg>;
 }

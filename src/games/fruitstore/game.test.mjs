@@ -1,21 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gameReducer as reduce, initialState, STOCK_SIZE, availablePack, SHELL_PACKS, orderFor, ORDERS, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay } from './game.ts';
+import { gameReducer as reduce, initialState, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, orderFor, ORDERS, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay } from './game.ts';
 import { BASKET, FLOOR, floorSlotAt, containsPoint } from './interaction.ts';
 const advance = s => reduce(s, { type: 'advance', fromScreen: s.screen });
-const start = () => Array.from({ length: 7 }).reduce(advance, initialState);
+const choose = (kinds = DEFAULT_KINDS) => kinds.reduce((s, kind) => reduce(s, {type:'toggle-kind',kind}), initialState);
+const start = (kinds = DEFAULT_KINDS) => Array.from({ length: 7 }).reduce(advance, reduce(choose(kinds), {type:'start'}));
 const stage = (s, pack, slot = 0) => reduce(s, { type: 'stage-pack', pack, slot });
 const basket = (s, slot = 0) => reduce(s, { type: 'basket-floor', slot });
 const handOver = s => advance(reduce(advance(reduce(s, { type: 'counter' })), { type: 'deliver' }));
-const exact = s => ITEM_KINDS.reduce((s, kind, i) => basket(stage(s, i * 3 + orderFor(s)[kind] - 1)), s);
+const exact = s => s.kinds.reduce((s, kind) => basket(stage(s, ITEM_KINDS.indexOf(kind) * 3 + orderFor(s)[kind] - 1)), s);
 const conserve = s => {
  const ids = [...s.selected, ...s.floor.flat(), ...SHELL_PACKS.flatMap((_, i) => availablePack(s, i))];
  for (const group of s.floor) assert.ok(new Set(group.map(itemKind)).size <= 1);
- assert.equal(ids.length, STOCK_SIZE); assert.equal(new Set(ids).size, STOCK_SIZE);
- assert.deepEqual(countItems(ids), {shell:6,coral:6,pearl:6});
+ assert.equal(ids.length, s.kinds.length * 6); assert.equal(new Set(ids).size, s.kinds.length * 6);
+ assert.deepEqual(countItems(ids), Object.fromEntries(ITEM_KINDS.map(kind => [kind,s.kinds.includes(kind)?6:0])));
 };
 test('three kinds have independent inventory and must go through the floor', () => {
- let s = stage(start(), 1); assert.deepEqual(countItems(s.floor[0]), {shell:2,coral:0,pearl:0});
+ let s = stage(start(), 1); assert.deepEqual(countItems(s.floor[0]), {...emptyCounts(),shell:2});
  assert.equal(reduce(s,{type:'counter'}),s); assert.equal(stage(s,1,1),s); conserve(s);
 });
 test('only same-kind shelf and floor groups merge; rejected drops preserve stock', () => {
@@ -32,7 +33,7 @@ test('individual dragging splits without buttons and rejects a different kind', 
 });
 test('basket contents unpack into homogeneous slots or stay intact if space is insufficient',()=>{
  let s=exact(start());s=reduce(s,{type:'unbasket',slot:4});
- assert.deepEqual(countItems(s.floor[4]),{shell:2,coral:0,pearl:0});assert.equal(s.selected.length,0);conserve(s);
+ assert.deepEqual(countItems(s.floor[4]),{...emptyCounts(),shell:2});assert.equal(s.selected.length,0);conserve(s);
  let full=exact(start());for(const [i,pack] of [0,2,3,4,7,8].entries())full=stage(full,pack,i);
  const rejected=reduce(full,{type:'unbasket',slot:0});assert.equal(rejected,full);conserve(full);
  let occupied=stage(exact(start()),3,5);occupied=reduce(occupied,{type:'unbasket',slot:5});
@@ -64,7 +65,7 @@ test('each mixed order is solvable and rewards once; next customer clears floor 
  assert.equal(s.screen,24); assert.equal(advance(s).screen,25);assert.deepEqual(reduce(s,{type:'restart'}),initialState);
 });
 test('all orders distinguish short, exact and excess per kind',()=>{
- for(let completed=0;completed<ORDERS.length;completed++)for(const kind of ITEM_KINDS)for(const delta of [-1,0,1]){
+ for(let completed=0;completed<ORDERS.length;completed++)for(const kind of DEFAULT_KINDS)for(const delta of [-1,0,1]){
   const selected=orderItems({...ORDERS[completed],[kind]:ORDERS[completed][kind]+delta});
   assert.equal(handOver({...start(),completed,selected}).screen,delta<0?19:delta>0?15:14);
  }
@@ -95,4 +96,34 @@ test('basket reaches the counter before handover; returning to shelf preserves c
  const ready=advance(arriving);assert.equal(ready.screen,12);
  const back=reduce(ready,{type:'shelf'});assert.deepEqual(back.selected,s.selected);
  assert.equal(reduce(ready,{type:'deliver'}).screen,13);
+});
+
+
+test('selection is required and locked during orders; restart offers new choices', () => {
+ assert.equal(initialState.screen,-1);assert.equal(reduce(initialState,{type:'start'}),initialState);
+ assert.equal(advance(initialState),initialState);assert.equal(transitionDelay(-1),null);
+ let selected=choose(['fish','seaweed']);selected=reduce(selected,{type:'toggle-kind',kind:'fish'});
+ assert.deepEqual(selected.kinds,['seaweed']);const s=reduce(selected,{type:'start'});
+ assert.equal(reduce(s,{type:'toggle-kind',kind:'shell'}),s);assert.equal(reduce(s,{type:'start'}),s);
+ assert.deepEqual(reduce(s,{type:'restart'}),initialState);
+});
+test('all 31 selections have only chosen stock and four solvable changing orders', () => {
+ for(let mask=1;mask<32;mask++) {
+  const kinds=ITEM_KINDS.filter((_,i)=>mask & (1<<i));let s=start(kinds);let previous='';
+  for(let customer=0;customer<4;customer++) {
+   const order=orderFor(s);for(const kind of ITEM_KINDS)assert.equal(order[kind]>0,kinds.includes(kind));
+   assert.notEqual(JSON.stringify(order),previous);previous=JSON.stringify(order);
+   for(let pack=0;pack<15;pack++)if(!kinds.includes(ITEM_KINDS[Math.floor(pack/3)]))assert.equal(stage(s,pack),s);
+   conserve(s);s=exact(s);conserve(s);assert.deepEqual(countItems(s.selected),order);
+   s=advance(handOver(s));assert.equal(s.coins,(customer+1)*3);assert.deepEqual(s.kinds,kinds);
+   s=advance(s);if(customer<3)for(let j=0;j<7;j++)s=advance(s);
+  }
+  assert.equal(s.screen,24);
+ }
+});
+test('new kinds stay separate on the floor and unpack without losing items', () => {
+ let s=start(['fish','seaweed']);s=stage(s,9,0);assert.equal(stage(s,12,0),s);
+ s=stage(s,12,1);assert.equal(reduce(s,{type:'move-floor',from:1,to:0}),s);
+ s=basket(basket(s,0),1);s=reduce(s,{type:'unbasket',slot:0});conserve(s);
+ assert.deepEqual(s.floor.slice(0,2).map(ids=>itemKind(ids[0])),['fish','seaweed']);
 });

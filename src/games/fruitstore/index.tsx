@@ -1,3 +1,4 @@
+import { ItemSelection } from './ItemSelection';
 import { GameText as Text } from '@/components/GameText';
 import { useEffect, useReducer, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
@@ -7,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStageRouter } from '@/hooks/useStageRouter';
 import type { GameSceneProps } from '../types';
-import { gameReducer, initialState, isShelf, orderFor, orderItems, describeCounts, describeItems, transitionDelay } from './game';
+import { gameReducer, initialState, DEFAULT_KINDS, isShelf, orderFor, orderItems, describeCounts, describeItems, transitionDelay } from './game';
 import { COLORS, FruitStoreBoard, SCREENS } from './Scene';
 import { WebFruitStoreBoard } from './WebBoard';
 import { WEB_STAGE, isWideShellLayout } from './webLayout';
@@ -50,9 +51,9 @@ export function FruitStoreScene(_props: GameSceneProps) {
     if (!preview && isShelf(state.screen)) AccessibilityInfo.announceForAccessibility(`바구니: ${describeItems(state.selected)}. 주문: ${describeCounts(orderFor(state))}.`);
   }, [state.selected.length, state.screen, preview]);
 
-  const previewOrder = orderFor({ ...state, screen: previewIndex });
+  const previewOrder = orderFor({ ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex });
   const previewItems = previewIndex < 8 ? [] : orderItems({ ...previewOrder, shell: previewOrder.shell + ([10, 15, 16].includes(previewIndex) ? 1 : [8, 19, 20].includes(previewIndex) ? -1 : 0) });
-  const shown = preview ? { ...state, screen: previewIndex, selected: previewItems, completed: previewIndex >= 24 ? 4 : 0, coins: previewIndex >= 24 ? 12 : 0 } : state;
+  const shown = preview ? { ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex, selected: previewItems, completed: previewIndex >= 24 ? 4 : 0, coins: previewIndex >= 24 ? 12 : 0 } : state;
   const send = (action: Action) => {
     if (preview) return;
     dispatch(action);
@@ -66,7 +67,7 @@ export function FruitStoreScene(_props: GameSceneProps) {
       {wide && <Image testID="shellstore-web-background" source={require('../../assets/design/bg/ocean.png')} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />}
       <View testID={wide ? 'shellstore-wide' : 'shellstore-portrait'} style={stageSize} aria-hidden={orderOpen} accessibilityElementsHidden={orderOpen} importantForAccessibility={orderOpen ? 'no-hide-descendants' : 'auto'}>
         <View pointerEvents={preview ? 'none' : 'auto'} style={[styles.stage, stageTransform]}>
-          <Board state={shown} scale={scale} preview={preview} dispatch={send} onExit={back} onOrder={() => { if (!preview) setOrderOpen(true); }} />
+          <>{shown.screen === -1 ? <ItemSelection state={state} wide={wide} dispatch={send} onExit={back} /> : <Board state={shown} scale={scale} preview={preview} dispatch={send} onExit={back} onOrder={() => { if (!preview) setOrderOpen(true); }} />}</>
         </View>
       </View>
       <Modal visible={orderOpen && !preview} transparent animationType="none" supportedOrientations={['portrait', 'portrait-upside-down', 'landscape-left', 'landscape-right']} onRequestClose={() => setOrderOpen(false)}>
