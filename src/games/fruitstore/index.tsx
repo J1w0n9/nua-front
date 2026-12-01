@@ -7,8 +7,9 @@ import { AccessibilityInfo, AppState, Image, Modal, Platform, Pressable, StyleSh
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStageRouter } from '@/hooks/useStageRouter';
+import { useAquariumStore } from '@/store/useAquariumStore';
 import type { GameSceneProps } from '../types';
-import { gameReducer, initialState, DEFAULT_KINDS, isShelf, orderFor, orderItems, describeCounts, describeItems, transitionDelay } from './game';
+import { gameReducer, createInitialState, CUSTOMER_COUNT, REWARD, DEFAULT_KINDS, isShelf, orderFor, orderItems, describeCounts, describeItems, transitionDelay } from './game';
 import { COLORS, FruitStoreBoard, SCREENS } from './Scene';
 import { WebFruitStoreBoard } from './WebBoard';
 import { WEB_STAGE, isWideShellLayout } from './webLayout';
@@ -21,7 +22,8 @@ export function FruitStoreScene(_props: GameSceneProps) {
   const requested = Number(params.screen);
   const preview = Number.isInteger(requested) && requested >= 1 && requested <= SCREENS.length;
   const [previewIndex, setPreviewIndex] = useState(preview ? requested - 1 : 0);
-  const [state, dispatch] = useReducer(gameReducer, initialState);
+  const [state, dispatch] = useReducer(gameReducer, useAquariumStore.getState().totalServed, createInitialState);
+  useEffect(() => { if (!preview) useAquariumStore.getState().remember(state.totalServed); }, [state.totalServed, preview]);
   const [orderOpen, setOrderOpen] = useState(false);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const { width, height } = useWindowDimensions();
@@ -53,7 +55,7 @@ export function FruitStoreScene(_props: GameSceneProps) {
 
   const previewOrder = orderFor({ ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex });
   const previewItems = previewIndex < 8 ? [] : orderItems({ ...previewOrder, shell: previewOrder.shell + ([10, 15, 16].includes(previewIndex) ? 1 : [8, 19, 20].includes(previewIndex) ? -1 : 0) });
-  const shown = preview ? { ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex, selected: previewItems, completed: previewIndex >= 24 ? 4 : 0, coins: previewIndex >= 24 ? 12 : 0 } : state;
+  const shown = preview ? { ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex, selected: previewItems, completed: previewIndex >= 24 ? CUSTOMER_COUNT : 0, coins: previewIndex >= 24 ? CUSTOMER_COUNT * REWARD : 0 } : state;
   const send = (action: Action) => {
     if (preview) return;
     dispatch(action);

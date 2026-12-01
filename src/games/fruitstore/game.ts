@@ -6,7 +6,7 @@ export const DEFAULT_KINDS: readonly ItemKind[] = ['shell', 'pufferfish', 'clown
 export const emptyCounts = (): Counts => ({ shell: 0, pufferfish: 0, clownfish: 0, fish: 0, seaweed: 0 });
 export const ORDERS: readonly Counts[] = [
   { shell: 2, pufferfish: 1, clownfish: 1, fish: 0, seaweed: 0 }, { shell: 3, pufferfish: 2, clownfish: 2, fish: 0, seaweed: 0 },
-  { shell: 4, pufferfish: 3, clownfish: 3, fish: 0, seaweed: 0 }, { shell: 5, pufferfish: 4, clownfish: 4, fish: 0, seaweed: 0 },
+  { shell: 4, pufferfish: 3, clownfish: 3, fish: 0, seaweed: 0 },
 ];
 export const ORDER_SIZES = ORDERS.map(order => order.shell + order.pufferfish + order.clownfish);
 // Stable item IDs are independent of where a bundle appears on the shelf.
@@ -34,6 +34,8 @@ export const packShells = (pack: number): number[] => {
 };
 export const CUSTOMER_COUNT = ORDER_SIZES.length;
 export const REWARD = 3;
+export const unlockedKinds = (totalServed: number): readonly ItemKind[] => ITEM_KINDS.slice(0, Math.min(ITEM_KINDS.length, 1 + Math.floor(totalServed / CUSTOMER_COUNT)));
+export const newlyUnlockedKind = (totalServed: number): ItemKind | undefined => totalServed > 0 && totalServed % CUSTOMER_COUNT === 0 ? ITEM_KINDS[totalServed / CUSTOMER_COUNT] : undefined;
 
 export type Correction = 'excess' | 'short' | null;
 export type State = {
@@ -43,6 +45,7 @@ export type State = {
   selected: number[];
   floor: number[][];
   completed: number;
+  totalServed: number;
   coins: number;
   correction: Correction;
 };
@@ -73,7 +76,12 @@ export type Action =
   | { type: 'restart' };
 
 export const emptyFloor = (): number[][] => Array.from({ length: 6 }, () => []);
-export const initialState: State = { screen: -1, stockSeed: 0, kinds: [], selected: [], floor: emptyFloor(), completed: 0, coins: 0, correction: null };
+export function createInitialState(totalServed = 0): State {
+  const saved = Number.isSafeInteger(totalServed) && totalServed >= 0 ? totalServed : 0;
+  const completed = saved % CUSTOMER_COUNT;
+  return { screen: -1, stockSeed: 0, kinds: [], selected: [], floor: emptyFloor(), completed, totalServed: saved, coins: completed * REWARD, correction: null };
+}
+export const initialState: State = createInitialState();
 /** Random order per visit/customer, stable while dragging or reviewing an order. */
 export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' | 'stockSeed'>): number[] {
   if (!state.kinds.length) return [];
@@ -136,12 +144,12 @@ function shelfScreen(items: number[], correction: Correction, target: Counts) {
 export function gameReducer(state: State, action: Action): State {
   const target = orderFor(state);
   if (action.type === 'toggle-kind') {
-    if (state.screen !== -1 || !ITEM_KINDS.includes(action.kind)) return state;
+    if (state.screen !== -1 || !unlockedKinds(state.totalServed).includes(action.kind)) return state;
     const kinds = state.kinds.includes(action.kind) ? state.kinds.filter(kind => kind !== action.kind) : ITEM_KINDS.filter(kind => state.kinds.includes(kind) || kind === action.kind);
     return { ...state, kinds };
   }
-  if (action.type === 'start') return state.screen === -1 && state.kinds.length > 0 ? { ...state, screen: 0, stockSeed: (action.seed ?? state.stockSeed) >>> 0 } : state;
-  if (action.type === 'restart') return { ...initialState, selected: [], floor: emptyFloor() };
+  if (action.type === 'start') return state.screen === -1 && state.kinds.length > 0 && state.kinds.every(kind => unlockedKinds(state.totalServed).includes(kind)) ? { ...state, screen: 0, stockSeed: (action.seed ?? state.stockSeed) >>> 0 } : state;
+  if (action.type === 'restart') return createInitialState(state.totalServed);
   if (action.type === 'stage-pack') {
     if (!isShelf(state.screen)) return state;
     const slot = action.slot;
@@ -204,9 +212,9 @@ export function gameReducer(state: State, action: Action): State {
     const screen = hasExcess(state.selected, target) ? 15 : !orderMatches(state.selected, target) ? 19 : state.correction === 'excess' ? 18 : state.correction === 'short' ? 22 : 14;
     return { ...state, screen };
   }
-  if (isSuccess(state.screen)) return { ...state, screen: 23, completed: state.completed + 1, coins: state.coins + REWARD };
+  if (isSuccess(state.screen)) return { ...state, screen: 23, completed: state.completed + 1, totalServed: state.totalServed + 1, coins: state.coins + REWARD };
   if (state.screen === 23) return state.completed === CUSTOMER_COUNT ? { ...state, screen: 24 } : { ...state, screen: 0, selected: [], floor: emptyFloor(), correction: null };
-  if (state.screen === 24) return { ...state, screen: 25 };
+  if (state.screen === 24) return createInitialState(state.totalServed);
   return state;
 }
 
@@ -218,7 +226,7 @@ export const BASKET_MOVE_MS = 1000;
 export function transitionDelay(screen: number): number | null {
   if (screen === 0) return 1400;
   if ([1, 2].includes(screen)) return 2000;
-  if (screen === 24) return 1800;
+  if (screen === 24) return 3200;
   if ([15, 19].includes(screen)) return 4500;
   if (screen === 4) return 4000;
   if (screen === 23) return 3000;

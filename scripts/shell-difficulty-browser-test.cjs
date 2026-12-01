@@ -8,7 +8,7 @@ const out=path.join(require('node:os').tmpdir(),'nua-shell-difficulty');fs.mkdir
  try {await Promise.all([false,true].map(async mobile=>{
   const {page,errors,start,take,deliver,press,button,stock}=await session(browser,mobile);
   await start(['pufferfish','clownfish']);
-  for(let customer=0;customer<4;customer++){
+  for(let customer=0;customer<3;customer++){
    if(customer)await page.getByTestId('fruitstore-screen-8').waitFor();
    await press(button('주문서 다시 보기'));
    assert.equal(await page.getByTestId('shell-order-contents').getAttribute('aria-label'),`복어 ${customer+2}개, 니모 ${customer+1}개`);
@@ -21,7 +21,7 @@ const out=path.join(require('node:os').tmpdir(),'nua-shell-difficulty');fs.mkdir
    const bag=page.getByRole('button',{name:/^봉지 .* 꺼내기$/}).getByTestId('shell-water-bag');
    assert(await bag.isVisible());assert.equal(await bag.locator('[data-testid="sea-item-image"]').count(),customer*2+3);
    const bounds=await bag.boundingBox();for(const img of await bag.locator('[data-testid="sea-item-image"]').all()){const r=await img.boundingBox();assert(r.x>=bounds.x&&r.y>=bounds.y&&r.x+r.width<=bounds.x+bounds.width&&r.y+r.height<=bounds.y+bounds.height);}
-   if(!customer||customer===3)await page.screenshot({path:path.join(out,`${mobile?'mobile':'web'}-bag-${customer+1}.png`)});
+   if(!customer||customer===2)await page.screenshot({path:path.join(out,`${mobile?'mobile':'web'}-bag-${customer+1}.png`)});
    await deliver();await page.getByTestId('order-feedback-correct').waitFor();await page.getByTestId('fruitstore-screen-24').waitFor();assert.equal(await page.getByTestId('shellstore-coins').innerText(),String((customer+1)*3));
    console.log(`PASS ${mobile?'touch':'mouse'} customer ${customer+1}: ${customer+2}+${customer+1} items, large art, visible water bag, correct delivery`);
   }

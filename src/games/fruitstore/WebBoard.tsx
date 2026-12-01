@@ -1,3 +1,4 @@
+import { UnlockReward } from './UnlockReward';
 import { ShopDialogue } from './ShopDialogue';
 import { OceanLife } from './OceanLife';
 import { stockPacks, BASKET_MOVE_MS } from './game';
@@ -76,11 +77,11 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
       {(scene === 3 || scene === 4 || scene >= 24) && <View pointerEvents="none" style={{ position: 'absolute', ...WEB_STAGE, backgroundColor: '#123D7755' }} />}
       <ShopDialogue scene={scene} wide={true} preview={preview} />
       {scene >= 1 && scene <= 4 && <OrderPresentation scene={scene} wide order={order} preview={preview} review={review} onConfirm={advance} />}
-      {scene >= 24 && <View style={[at(310, 155, 500, 330), panel, { gap: 12, paddingTop: 20, justifyContent: 'flex-start' }]}>
-        <Text style={[label, { fontSize: 32 }]}>✓</Text>
+      {scene >= 24 && <View style={[at(310, 155, 500, scene === 25 ? 380 : 330), panel, { gap: 12, paddingTop: 20, justifyContent: 'flex-start' }]}>
+        <UnlockReward totalServed={state.totalServed} size={85} />
         <View style={{ flexDirection: 'row', gap: 25 }}>{Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i}><Character kind="customer" width={60} height={70} /><Text style={{ color: '#18B899', textAlign: 'center', fontSize: 24 }}>✓</Text></View>)}</View>
         <View style={{ flexDirection: 'row', gap: 15, alignItems: 'center' }}><Coin size={40} /><Text testID="shellstore-total" style={[label, { fontSize: 32 }]}>{state.coins}</Text></View>
-        {scene === 25 && <Button label="가게로 돌아가 새로 시작" text="⟳" x={130} y={245} w={240} h={65} yellow onPress={() => dispatch({ type: 'restart' })} />}
+        {scene === 25 && <Button label="가게로 돌아가 새로 시작" text="⟳" x={130} y={290} w={240} h={65} yellow onPress={() => dispatch({ type: 'restart' })} />}
       </View>}
     </>}
   </Animated.View>;
