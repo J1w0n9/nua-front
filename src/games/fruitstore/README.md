@@ -23,6 +23,7 @@
 - `portraitLayout.ts`, `webLayout.ts`: 어항과 바닥 및 봉지 좌표.
 - `Scene.tsx`, `WebBoard.tsx`: 공통 상태와 드래그를 사용하는 세로 및 가로 화면.
 - `OceanLife.tsx`: 조작을 가로채지 않는 기포와 수중 빛. 플레이 배경 물고기는 움직이지 않으며 홈 물고기 애니메이션은 유지한다. 동작 줄이기 설정과 앱 비활성 상태 및 라우트 포커스를 반영한다.
+- `GameMotion.tsx`: 새 손님이 오른쪽 화면 밖에서 0.9초 동안 들어오며 그림자도 함께 이동한다. 멈춘 뒤 인사하고 주문을 시작한다. 주문 확인과 계산대 복귀에는 입장을 반복하지 않으며 동작 줄이기에서는 이동을 생략한다.
 - `ShopDialogue.tsx`, `OrderFeedback.tsx`: 주아체로 짧게 인사하고 전달에 반응한다. 감사 인사는 정답인 경우에만 표시한다.
 - `game.ts`: 주문, 재고, 판정과 보상을 관리하는 순수 reducer.
 
@@ -39,7 +40,7 @@ node --experimental-strip-types --test src/games/fruitstore/game.test.mjs src/ga
 
 Expo 웹 서버 실행 후 Playwright를 사용할 수 있는 환경에서 다음 스크립트를 실행한다. 기본 주소는 `http://localhost:8082`이며 `BASE_URL`, `NODE_PATH`, `CHROME_PATH`를 지정할 수 있다.
 
-- `scripts/shell-customers-browser-test.cjs`: 웹과 모바일에서 세 손님을 실제 플레이하고 등장, 재시도 및 성공의 복장 일치와 결과 및 다음 단계의 첫 손님을 확인.
+- `scripts/shell-customers-browser-test.cjs`: 웹과 모바일에서 세 손님을 실제 플레이하고 프레임별 오른쪽 입장, 그림자 동행, 정지 후 인사, 계산대 복귀 시 위치 유지, 복장 일치와 다음 단계를 확인.
 - `scripts/shell-bundles-browser-test.cjs`: 주문서 3초 표시, 여섯 칸 경계와 그림 개수, 카드 가장자리에서 전체 드래그, 한 개 분리와 합치기, 잘못 놓기 및 반환, 주문 완료 검증.
 - `scripts/shell-unlock-browser-test.cjs`: 웹과 모바일의 초기 잠금, 세 손님 실제 드래그 완료, 복어 해금 보상과 선택 복귀, 홈 왕복 및 두 종류 주문 검증.
 - `scripts/shell-selection-browser-test.cjs`: 선택 종류 제한, 1~6개 묶음, 그림 겹침 방지, 어항 배치 유지와 기포 움직임, 개별 담기와 정답 보상.

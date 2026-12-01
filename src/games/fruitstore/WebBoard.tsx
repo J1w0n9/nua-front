@@ -5,7 +5,7 @@ import { OceanLife } from './OceanLife';
 import { customerIndexFor, stockPacks, BASKET_MOVE_MS } from './game';
 import { PictureHint } from './PictureHint';
 import { GameText as Text } from '@/components/GameText';
-import { useCheckoutMotion, MovingBasket, CustomerReaction } from './GameMotion';
+import { useCheckoutMotion, useCustomerEntrance, MovingBasket, CustomerReaction } from './GameMotion';
 import { OrderPresentation } from './OrderPresentation';
 import { orderFor, describeItems, ITEM_NAMES, itemKind } from './game';
 import { useState } from 'react';
@@ -35,6 +35,7 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
   const advance = () => dispatch({ type: 'advance', fromScreen: scene });
 
   const checkout = useCheckoutMotion(scene, preview, WEB_STAGE.width - WEB_BASKET.x, dispatch);
+  const entrance = useCustomerEntrance(scene, customerIndexFor(state), preview, WEB_STAGE.width - WEB_CUSTOMER.x);
   const drag = (quantity: number) => setDragging(quantity > 0);
   return <Animated.View pointerEvents={checkout.busy ? 'none' : 'auto'} testID={`fruitstore-screen-${scene + 1}`} style={[{ ...WEB_STAGE, overflow: 'hidden' }, checkout.sceneStyle]}>
     <OceanLife width={WEB_STAGE.width} height={WEB_STAGE.height} preview={preview} />
@@ -65,8 +66,8 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
       <View pointerEvents="none" testID="shell-counter-cashier" style={at(345, 255, 180, 210)}><Character kind="cashier" width={180} height={210} /></View>
       <View pointerEvents="none" style={at(290, 430)}><CounterArt width={350} height={130} /></View>
       <View pointerEvents="none" style={at(310, 380)}><Register /></View>
-      {scene < 23 && <View testID="shell-customer-shadow" pointerEvents="none" style={at(770, 546, 140, 18)}><GroundShadow width={140} height={18} /></View>}
-      {scene < 23 && <View testID="shell-delivery-target" pointerEvents="none" style={at(WEB_CUSTOMER.x, WEB_CUSTOMER.y, WEB_CUSTOMER.w, WEB_CUSTOMER.h)}><CustomerReaction customerIndex={customerIndexFor(state)} reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={WEB_CUSTOMER.w} height={WEB_CUSTOMER.h} /></View>}
+      {scene < 23 && <Animated.View testID="customer-entrance" pointerEvents="none" style={[{ position: 'absolute', ...WEB_STAGE }, entrance.actorStyle]}><View testID="shell-customer-shadow" pointerEvents="none" style={at(770, 546, 140, 18)}><GroundShadow width={140} height={18} /></View>
+      <View testID="shell-delivery-target" pointerEvents="none" style={at(WEB_CUSTOMER.x, WEB_CUSTOMER.y, WEB_CUSTOMER.w, WEB_CUSTOMER.h)}><CustomerReaction customerIndex={customerIndexFor(state)} reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={WEB_CUSTOMER.w} height={WEB_CUSTOMER.h} /></View></Animated.View>}
       {scene >= 5 && scene < 24 && <Pressable accessibilityRole="button" accessibilityLabel="주문서 다시 보기" onPress={onOrder} style={[at(905, 85, 170, 65), panel]}><ItemCounts counts={order} size={state.kinds.length > 3 ? 25 : 30} /></Pressable>}
       {scene === 6 && <View pointerEvents="none" style={at(460, 410)}><BasketArt count={0} width={145} height={105} /></View>}
       {scene === 12 ? <DraggablePack rect={WEB_COUNTER_BASKET} label="손님에게 건넬 봉지" count={count} scale={scale} onTap={() => {}} onDrag={drag} onDrop={(x, y) => {
@@ -77,7 +78,7 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
       {(correction || success) && scene < 23 && <View pointerEvents="none" style={at(500, -40)}><OrderFeedback key={`feedback-${scene}`} items={state.selected} order={order} preview={preview} /></View>}
       {scene === 23 && <View pointerEvents="none" style={[at(370, 385, 180, 55), { flexDirection: 'row', gap: 12 }]}>{[0, 1, 2].map(i => <Coin key={i} size={45} />)}</View>}
       {(scene === 3 || scene === 4 || scene >= 24) && <View pointerEvents="none" style={{ position: 'absolute', ...WEB_STAGE, backgroundColor: '#123D7755' }} />}
-      <ShopDialogue scene={scene} wide={true} preview={preview} />
+      <Animated.View testID="customer-greeting" pointerEvents="none" style={[{ position: 'absolute', ...WEB_STAGE }, entrance.greetingStyle]}><ShopDialogue scene={scene} wide={true} preview={preview} /></Animated.View>
       {scene >= 1 && scene <= 4 && <OrderPresentation scene={scene} wide order={order} preview={preview} review={review} onConfirm={advance} />}
       {scene >= 24 && <View style={[at(310, 155, 500, scene === 25 ? 380 : 330), panel, { gap: 12, paddingTop: 20, justifyContent: 'flex-start' }]}>
         <UnlockReward totalServed={state.totalServed} size={85} />

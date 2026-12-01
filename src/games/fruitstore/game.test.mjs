@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, customerIndexFor, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, ORDERS, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, BASKET_MOVE_MS } from './game.ts';
+import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, customerIndexFor, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, ORDERS, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, CUSTOMER_ENTER_MS, BASKET_MOVE_MS } from './game.ts';
 import { BASKET, FLOOR, floorSlotAt, containsPoint } from './interaction.ts';
 const advance = s => reduce(s, { type: 'advance', fromScreen: s.screen });
 const choose = (kinds = DEFAULT_KINDS) => kinds.reduce((s, kind) => reduce(s, {type:'toggle-kind',kind}), createInitialState(12));
@@ -202,4 +202,8 @@ test('customer identity stays consistent through order, retry and reward', () =>
  }
  assert.equal(customerIndexFor({screen:24,completed:3}),2);
  assert.equal(customerIndexFor(createInitialState(3)),0);
+});
+
+test('customer has time to enter and greet before the order handover',()=>{
+ assert.equal(transitionDelay(0),CUSTOMER_ENTER_MS+1400);
 });

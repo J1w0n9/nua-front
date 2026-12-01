@@ -1,11 +1,12 @@
 import { GameText as Text } from '@/components/GameText';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, type ViewStyle } from 'react-native';
 import { Character } from './PortraitArt';
 import type { Action } from './game';
+import { CUSTOMER_ENTER_MS } from './game';
 
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(true);
+function useReducedMotion(initial: boolean | null = true) {
+  const [reduced, setReduced] = useState(initial);
   useEffect(() => {
     let mounted = true;
     AccessibilityInfo.isReduceMotionEnabled().then(value => { if (mounted) setReduced(value); });
@@ -13,6 +14,30 @@ function useReducedMotion() {
     return () => { mounted = false; subscription.remove(); };
   }, []);
   return reduced;
+}
+
+/** Only the arrival scene enters from offstage; returns from the tank remain stationary. */
+export function useCustomerEntrance(scene: number, customerIndex: number, preview: boolean, distance: number) {
+  const reduced = useReducedMotion(null);
+  const arriving = scene === 0 && !preview;
+  const position = useRef(new Animated.Value(arriving ? 1 : 0)).current;
+  const greeting = useRef(new Animated.Value(arriving ? 0 : 1)).current;
+  useLayoutEffect(() => {
+    position.stopAnimation(); greeting.stopAnimation();
+    position.setValue(arriving ? 1 : 0); greeting.setValue(arriving ? 0 : 1);
+    if (!arriving || reduced === null) return;
+    if (reduced) { position.setValue(0); greeting.setValue(1); return; }
+    const animation = Animated.sequence([
+      Animated.timing(position, { toValue: 0, duration: CUSTOMER_ENTER_MS, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      Animated.timing(greeting, { toValue: 1, duration: 150, useNativeDriver: true }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [arriving, customerIndex, reduced, position, greeting]);
+  return {
+    actorStyle: { transform: [{ translateX: position.interpolate({ inputRange: [0, 1], outputRange: [0, distance] }) }] },
+    greetingStyle: { opacity: greeting },
+  };
 }
 
 /** Lock input until the basket and shelf finish leaving together. */

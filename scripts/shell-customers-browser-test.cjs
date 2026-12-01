@@ -3,6 +3,18 @@ const {chromium}=require('playwright');
 const {session}=require('./shell-browser-helpers.cjs');
 async function run(browser,mobile){
  const {page,errors,button,press,take,deliver}=await session(browser,mobile);
+ await page.addInitScript(()=>{
+  window.__arrivalSamples=[];
+  const sample=()=>{
+   const stage=document.querySelector('[data-testid="fruitstore-screen-1"]');
+   const actor=stage?.querySelector('[data-testid="shell-delivery-target"]');
+   const image=actor?.querySelector('[data-testid^="aquarium-customer-"]');
+   const shadow=stage?.querySelector('[data-testid="shell-customer-shadow"]');
+   const greeting=stage?.querySelector('[data-testid="customer-greeting"]');
+   if(image&&shadow&&greeting){const r=image.getBoundingClientRect();window.__arrivalSamples.push({id:image.getAttribute('data-testid'),x:r.x,shadowX:shadow.getBoundingClientRect().x,right:stage.getBoundingClientRect().right,opacity:Number(getComputedStyle(greeting).opacity)});}
+   requestAnimationFrame(sample);
+  };requestAnimationFrame(sample);
+ });
  await page.goto((process.env.BASE_URL||'http://localhost:8082')+'/games/fruitstore');
  await press(page.getByTestId('choose-item-shell'));await press(button('고른 물품으로 가게 시작'));
  const sources=[];
@@ -10,6 +22,18 @@ async function run(browser,mobile){
  for(let i=0;i<3;i++){
   await page.getByTestId('fruitstore-screen-1').waitFor();
   const image=customer(i);await image.waitFor();
+  await page.waitForTimeout(1200);
+  const samples=await page.evaluate(id=>window.__arrivalSamples.filter(s=>s.id===id),`aquarium-customer-${i}`);
+  assert(samples.length>15);const first=samples[0],last=samples.at(-1);
+  assert(first.x>=first.right-8,'customer starts fully offstage');
+  assert(first.x-last.x>100,'customer slides in from the right');
+  assert(last.opacity>.99,'greeting appears after arrival');
+  for(let n=1;n<samples.length;n++){
+   assert(samples[n].x<=samples[n-1].x+1,'arrival never jumps back');
+   assert(Math.abs((samples[n].x-samples[n].shadowX)-(first.x-first.shadowX))<1,'shadow travels with customer');
+   if(samples[n].opacity>.01)assert(Math.abs(samples[n].x-last.x)<2,'greeting waits until stopped');
+  }
+  const restingX=last.x;
   const source=await image.locator('img').getAttribute('src');sources.push(source);
   assert(await image.locator('img').evaluate(async el=>{await el.decode();return el.complete&&el.naturalWidth>0;}));
   await image.screenshot({path:`/private/tmp/nua-customer-${mobile?'mobile':'web'}-${i+1}.png`});
@@ -22,6 +46,7 @@ async function run(browser,mobile){
   }else await take('shell',i+2);
   await deliver();await page.getByTestId('order-feedback-correct').waitFor();
   assert.equal(await customer(i).locator('img').getAttribute('src'),source);
+  assert(Math.abs((await customer(i).boundingBox()).x-restingX)<2,'counter return does not replay entrance');
   await page.getByTestId('fruitstore-screen-24').waitFor();
   console.log(`${mobile?'mobile':'web'}: customer ${i+1} outfit consistent`);
  }

@@ -5,7 +5,7 @@ import { ShopDialogue } from './ShopDialogue';
 import { OceanLife } from './OceanLife';
 import { PictureHint } from './PictureHint';
 import { GameText as Text } from '@/components/GameText';
-import { useCheckoutMotion, MovingBasket, CustomerReaction } from './GameMotion';
+import { useCheckoutMotion, useCustomerEntrance, MovingBasket, CustomerReaction } from './GameMotion';
 import { OrderPresentation } from './OrderPresentation';
 import { customerIndexFor, stockPacks, BASKET_MOVE_MS, orderFor, orderItems, describeCounts, describeItems, ITEM_NAMES, itemKind } from './game';
 import { OrderFeedback } from './OrderFeedback';
@@ -113,6 +113,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
   const customer = { x: 215, y: 375, w: 175, h: 100 };
   const counterBasket = { x: 145, y: 520, w: 120, h: 87 };
   const checkout = useCheckoutMotion(scene, preview, PORTRAIT.width - BASKET.x, dispatch);
+  const entrance = useCustomerEntrance(scene, customerIndexFor(state), preview, PORTRAIT.width - customer.x + 30);
   return <Animated.View pointerEvents={checkout.busy ? 'none' : 'auto'} testID={`fruitstore-screen-${scene + 1}`} style={[styles.board, checkout.sceneStyle]}>
     <Image source={ART.ocean} resizeMode="cover" style={styles.background} accessible={false} />
     <OceanLife width={PORTRAIT.width} height={PORTRAIT.height} preview={preview} />
@@ -153,13 +154,13 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
         <View pointerEvents="none" testID="shell-counter-cashier" style={at(41, 319, 210, 172)}><Character kind="cashier" width={210} height={172} /></View>
         <View pointerEvents="none" style={at(16, 476)}><CounterArt width={222} height={83} /></View>
         <View pointerEvents="none" style={at(29, 425)}><Register /></View>
-        <View testID="shell-customer-shadow" pointerEvents="none" style={at(227, 563, 115, 15)}><GroundShadow width={115} height={15} /></View>
-        <View testID="shell-delivery-target" pointerEvents="none" style={at(customer.x, customer.y, customer.w, customer.h)}><View style={at(-30, -20)}><CustomerReaction customerIndex={customerIndexFor(state)} reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={205} height={240} /></View></View>
+        <Animated.View testID="customer-entrance" pointerEvents="none" style={[StyleSheet.absoluteFill, entrance.actorStyle]}><View testID="shell-customer-shadow" pointerEvents="none" style={at(227, 563, 115, 15)}><GroundShadow width={115} height={15} /></View>
+        <View testID="shell-delivery-target" pointerEvents="none" style={at(customer.x, customer.y, customer.w, customer.h)}><View style={at(-30, -20)}><CustomerReaction customerIndex={customerIndexFor(state)} reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={205} height={240} /></View></View></Animated.View>
         {scene >= 5 && scene < 24 && !correction && !success && <View style={[at(177, 231, 185, 100), styles.thought]}><ItemCounts counts={order} size={state.kinds.length > 3 ? 30 : 42} /><View style={styles.thoughtDot} /></View>}
         {(correction || success) && <OrderFeedback key={`feedback-${scene}`} items={state.selected} order={order} preview={preview} />}
         {scene === 6 && <View pointerEvents="none" style={at(145, 520)}><BasketArt count={0} width={120} height={87} /></View>}
         {(scene === 3 || scene === 4) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#123D7755' }]} />}
-        <ShopDialogue scene={scene} wide={false} preview={preview} />
+        <Animated.View testID="customer-greeting" pointerEvents="none" style={[StyleSheet.absoluteFill, entrance.greetingStyle]}><ShopDialogue scene={scene} wide={false} preview={preview} /></Animated.View>
         {scene >= 1 && scene <= 4 && <OrderPresentation scene={scene} wide={false} order={order} preview={preview} review={review} onConfirm={advance} />}
         {scene === 12 ? <DraggablePack rect={counterBasket} label="손님에게 건넬 봉지" count={count} scale={scale} onTap={() => {}} onDrag={() => {}} onDrop={(x, y) => {
           if (containsPoint(customer, x, y)) dispatch({ type: 'deliver' });
@@ -171,7 +172,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
 
         </>}
         {scene === 23 && <><View style={[at(139, 657, 112, 48), styles.reward]}><Coin size={37} /><Text style={styles.orderNumber}>+3</Text></View></>}
-        {scene < 3 && <Pressable accessibilityRole="button" accessibilityLabel="손님 주문 받기" onPress={advance} style={at(185, 355, 205, 240)} />}
+        {scene > 0 && scene < 3 && <Pressable accessibilityRole="button" accessibilityLabel="손님 주문 받기" onPress={advance} style={at(185, 355, 205, 240)} />}
         {scene >= 24 && <View style={[at(34, 188, 322, 526), styles.summary]}><Text style={styles.summaryTitle}>✓</Text><UnlockReward totalServed={state.totalServed} size={100} /><View style={{ flexDirection: 'row' }}>{Array.from({ length: state.completed }, (_, i) => <Character key={i} kind="customer" customerIndex={i} width={40} height={45} />)}</View><View style={styles.reward}><Coin size={48} /><Text testID="shellstore-total" style={styles.total}>{state.coins}</Text></View><Button label={scene === 24 ? '물품 선택으로 돌아가기' : '가게로 돌아가 새로 시작'} text={scene === 24 ? '❯' : '⟳'} x={30} y={420} w={260} yellow onPress={scene === 24 ? advance : () => dispatch({ type: 'restart' })} /></View>}
       </>}
     </>

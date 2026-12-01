@@ -223,9 +223,10 @@ export function gameReducer(state: State, action: Action): State {
 export const ORDER_MOVE_MS = 1000;
 export const ORDER_OPEN_MS = 600;
 export const BASKET_MOVE_MS = 1000;
+export const CUSTOMER_ENTER_MS = 900;
 
 export function transitionDelay(screen: number): number | null {
-  if (screen === 0) return 1400;
+  if (screen === 0) return CUSTOMER_ENTER_MS + 1400;
   if ([1, 2].includes(screen)) return 2000;
   if (screen === 24) return 3200;
   if ([15, 19].includes(screen)) return 4500;
