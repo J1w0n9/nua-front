@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStageRouter } from '@/hooks/useStageRouter';
 import { useAquariumStore } from '@/store/useAquariumStore';
 import type { GameSceneProps } from '../types';
-import { gameReducer, createInitialState, CUSTOMER_COUNT, REWARD, DEFAULT_KINDS, isShelf, orderFor, orderItems, describeCounts, describeItems, transitionDelay } from './game';
+import { gameReducer, createInitialState, CUSTOMER_COUNT, REWARD, DEFAULT_KINDS, isShelf, orderFor, orderReviewState, orderItems, describeCounts, describeItems, transitionDelay } from './game';
 import { COLORS, FruitStoreBoard, SCREENS } from './Scene';
 import { WebFruitStoreBoard } from './WebBoard';
 import { WEB_STAGE, isWideShellLayout } from './webLayout';
@@ -77,7 +77,7 @@ export function FruitStoreScene(_props: GameSceneProps) {
           {wide && <Image source={require('../../assets/design/bg/ocean.png')} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />}
           <View style={stageSize}>
             <View style={[styles.stage, stageTransform]}>
-              <Board review state={{ ...state, screen: 4 }} scale={scale} preview={false} dispatch={() => setOrderOpen(false)} onExit={() => setOrderOpen(false)} onOrder={() => {}} />
+              <Board review state={orderReviewState(state)} scale={scale} preview={false} dispatch={() => setOrderOpen(false)} onExit={() => setOrderOpen(false)} onOrder={() => {}} />
             </View>
           </View>
         </View>

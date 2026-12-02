@@ -4,15 +4,11 @@ export type Counts = Record<ItemKind, number>;
 export const ITEM_NAMES: Record<ItemKind, string> = { shell: '조개', pufferfish: '복어', clownfish: '니모', fish: '물고기', seaweed: '해초' };
 export const DEFAULT_KINDS: readonly ItemKind[] = ['shell', 'pufferfish', 'clownfish'];
 export const emptyCounts = (): Counts => ({ shell: 0, pufferfish: 0, clownfish: 0, fish: 0, seaweed: 0 });
-export const ORDERS: readonly Counts[] = [
-  { shell: 2, pufferfish: 1, clownfish: 1, fish: 0, seaweed: 0 }, { shell: 3, pufferfish: 2, clownfish: 2, fish: 0, seaweed: 0 },
-  { shell: 4, pufferfish: 3, clownfish: 3, fish: 0, seaweed: 0 },
-];
-export const ORDER_SIZES = ORDERS.map(order => order.shell + order.pufferfish + order.clownfish);
-// Stable item IDs are independent of where a bundle appears on the shelf.
-export const PACK_SIZES = [1, 4, 2, 5, 3, 6] as const;
-export const ITEMS_PER_KIND = PACK_SIZES.reduce<number>((sum, size) => sum + size, 0);
-export const SHELL_PACKS = ITEM_KINDS.flatMap(() => [...PACK_SIZES]);
+// Six copies of each size let a challenge offer multiple small bundles without
+// reusing item IDs. Only six of these catalog bundles are displayed at a time.
+export const PACK_SIZES = Array.from({ length: 6 }, () => [1, 4, 2, 5, 3, 6]).flat();
+export const ITEMS_PER_KIND = PACK_SIZES.reduce((sum, size) => sum + size, 0);
+export const SHELL_PACKS = ITEM_KINDS.flatMap(() => PACK_SIZES);
 export const itemKind = (id: number): ItemKind => ITEM_KINDS[Math.floor(id / ITEMS_PER_KIND)];
 export const countItems = (ids: readonly number[]): Counts => ids.reduce<Counts>((counts, id) => {
   counts[itemKind(id)]++; return counts;
@@ -32,7 +28,7 @@ export const packShells = (pack: number): number[] => {
   const start = SHELL_PACKS.slice(0, pack).reduce<number>((sum, size) => sum + size, 0);
   return Array.from({ length: SHELL_PACKS[pack] }, (_, i) => start + i);
 };
-export const CUSTOMER_COUNT = ORDER_SIZES.length;
+export const CUSTOMER_COUNT = 3;
 export const REWARD = 3;
 export const unlockedKinds = (totalServed: number): readonly ItemKind[] => ITEM_KINDS.slice(0, Math.min(ITEM_KINDS.length, 1 + Math.floor(totalServed / CUSTOMER_COUNT)));
 export const newlyUnlockedKind = (totalServed: number): ItemKind | undefined => totalServed > 0 && totalServed % CUSTOMER_COUNT === 0 ? ITEM_KINDS[totalServed / CUSTOMER_COUNT] : undefined;
@@ -51,14 +47,40 @@ export type State = {
 };
 /** Reward screens still show the order just completed, not the next customer's order. */
 export const customerIndexFor = (state: Pick<State, 'screen' | 'completed'>) => Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
-export const orderFor = (state: Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds'>>): Counts => {
+type OrderState = Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds' | 'totalServed'>>;
+export type ChallengeMode = 'match' | 'merge-two' | 'split' | 'merge-three' | 'split-merge';
+/** Rewards have already incremented totalServed, but must keep the solved puzzle. */
+export const servedForOrder = (state: OrderState) => Math.max(0, (state.totalServed ?? state.completed) - (state.screen >= 23 ? 1 : 0));
+export function challengeFor(state: OrderState): { kind: ItemKind; mode: ChallengeMode; target: number; sizes: number[] } {
+  const served = servedForOrder(state);
   const customer = customerIndexFor(state);
-  const amounts = [ORDERS[customer].shell, ORDERS[customer].pufferfish, ORDERS[customer].clownfish];
+  const kinds = state.kinds?.length ? state.kinds : DEFAULT_KINDS;
+  const kind = kinds[customer % kinds.length];
+  if (served === 0) return { kind, mode: 'match', target: 2, sizes: [2, 1, 3, 4, 5, 6] };
+  if (served < 3) return { kind, mode: 'merge-two', target: customer + 2, sizes: customer === 1 ? [1, 2] : [1, 3, 2] };
+  if (served < 6) {
+    const target = customer + 2;
+    return { kind, mode: 'split', target, sizes: Array.from({ length: 6 - target }, (_, i) => target + 1 + i) };
+  }
+  if (served < 9) {
+    const target = customer + 4;
+    // Normally at most three kinds are unlocked here. Also keep imported or
+    // preview states with five kinds solvable within the six display slots.
+    if (kinds.length > 4) return { kind, mode: 'merge-two', target, sizes: [target - 2, 2] };
+    return { kind, mode: 'merge-three', target, sizes: customer === 0 ? [2, 1, 1] : customer === 1 ? [2, 2, 1] : [2, 2, 2] };
+  }
+  const size = served < 12 ? [2, 3, 3][customer] : [3, 4, 4][customer];
+  const target = served < 12 ? size * 2 - 1 : [4, 5, 6][customer];
+  return { kind, mode: 'split-merge', target, sizes: [size, size] };
+}
+export const orderFor = (state: OrderState): Counts => {
+  const challenge = challengeFor(state);
   const counts = emptyCounts();
-  (state.kinds ?? DEFAULT_KINDS).forEach((kind, row) => { counts[kind] = amounts[row % amounts.length]; });
+  (state.kinds ?? DEFAULT_KINDS).forEach(kind => { counts[kind] = kind === challenge.kind ? challenge.target : customerIndexFor(state) + 1; });
   return counts;
 };
-export const orderSize = (state: Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds'>>) => orderItems(orderFor(state)).length;
+export const orderSize = (state: OrderState) => orderItems(orderFor(state)).length;
+export const orderReviewState = (state: State): State => ({ ...state, screen: 4, completed: customerIndexFor(state), totalServed: servedForOrder(state) });
 
 export type Action =
   | { type: 'toggle-kind'; kind: ItemKind }
@@ -84,22 +106,31 @@ export function createInitialState(totalServed = 0): State {
 }
 export const initialState: State = createInitialState();
 /** Random order per visit/customer, stable while dragging or reviewing an order. */
-export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' | 'stockSeed'>): number[] {
+export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' | 'stockSeed'> & Partial<Pick<State, 'totalServed'>>): number[] {
   if (!state.kinds.length) return [];
-  const customer = customerIndexFor(state);
   const order = orderFor(state);
-  const packs = Array.from({ length: 6 }, (_, slot) => {
-    const kind = state.kinds[slot % state.kinds.length];
-    const kindIndex = ITEM_KINDS.indexOf(kind);
-    const offset = (customer + kindIndex) % 3;
-    const large = [3, 5, 1]; // sizes 5, 6, 4, rotated between kinds and customers
-    const sequence = [large[offset], 0, large[(offset + 1) % 3], 2, large[(offset + 2) % 3], 4];
-    // Keep every bundle unique while guaranteeing enough stock even with five kinds.
-    const sufficient = sequence.findIndex(pack => PACK_SIZES[pack] >= order[kind]);
-    [sequence[0], sequence[sufficient]] = [sequence[sufficient], sequence[0]];
-    return kindIndex * PACK_SIZES.length + sequence[Math.floor(slot / state.kinds.length)];
+  const challenge = challengeFor(state);
+  const bundles: { kind: ItemKind; size: number }[] = [];
+  // Other chosen kinds get an exact bundle, leaving room for one focused
+  // combining/splitting problem. Learning operations does not require reading
+  // more kinds or larger numbers at the same time.
+  for (const kind of state.kinds) if (kind !== challenge.kind) bundles.push({ kind, size: order[kind] });
+  const required = challenge.mode === 'merge-three' ? 3 : challenge.mode === 'merge-two' || challenge.mode === 'split-merge' ? 2 : 1;
+  for (const size of challenge.sizes.slice(0, required)) bundles.push({ kind: challenge.kind, size });
+  while (bundles.length < 6) {
+    // A fourth 2-pack would shortcut the 2+1+1 exercise, so its spare bundles
+    // are singles. Later challenges may offer several equally valid answers.
+    const size = challenge.mode === 'merge-three' && challenge.target === 4 ? 1 : challenge.sizes[(bundles.length - state.kinds.length + 1) % challenge.sizes.length];
+    bundles.push({ kind: challenge.kind, size });
+  }
+  const used = new Set<number>();
+  const packs = bundles.map(({ kind, size }) => {
+    const local = PACK_SIZES.findIndex((n, i) => n === size && !used.has(ITEM_KINDS.indexOf(kind) * PACK_SIZES.length + i));
+    const pack = ITEM_KINDS.indexOf(kind) * PACK_SIZES.length + local;
+    used.add(pack);
+    return pack;
   });
-  let random = (state.stockSeed ^ Math.imul(customer + 1, 0x9e3779b9)) >>> 0;
+  let random = (state.stockSeed ^ Math.imul(servedForOrder(state) + 1, 0x9e3779b9)) >>> 0;
   for (let i = packs.length - 1; i > 0; i--) {
     random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
     const j = Math.floor(random / 4294967296 * (i + 1));

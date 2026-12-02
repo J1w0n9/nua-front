@@ -27,7 +27,7 @@ async function session(browser, mobile) {
    await press(button('고른 물품으로 가게 시작'));
    for(let customer=0;customer<3;customer++){
     await page.getByTestId('fruitstore-screen-8').waitFor();
-    await take('shell',customer+2);await deliver();await page.getByTestId('fruitstore-screen-24').waitFor();
+    const order=await readOrder();await take('shell',order.shell);await deliver();await page.getByTestId('fruitstore-screen-24').waitFor();
    }
    await page.getByTestId('shell-item-selection').waitFor();
   }
@@ -37,12 +37,22 @@ async function session(browser, mobile) {
   for(const kind of kinds)await press(page.getByTestId('choose-item-'+kind));
   await press(button('고른 물품으로 가게 시작'));await page.getByTestId('fruitstore-screen-8').waitFor();
  };
+ const readOrder=async()=>{
+  await press(button('주문서 다시 보기'));
+  const label=await page.getByTestId('shell-order-contents').getAttribute('aria-label');
+  const counts={};for(const [kind,name] of Object.entries(names)){const match=label.match(new RegExp(`${name} (\\d+)개`));if(match)counts[kind]=Number(match[1]);}
+  await press(page.getByRole('button',{name:/주문 확인$/}));return counts;
+ };
  const take=async(kind,quantity,slot=0)=>{
-  const options=stock(kind);let pack;
-  for(let i=0;i<await options.count();i++){const candidate=options.nth(i),label=await candidate.getAttribute('aria-label');if(Number(label.match(/, (\d+)개/)[1])>=quantity){pack=candidate;break;}}
-  assert(pack,`stock for ${kind} x ${quantity}`);await drag(pack,spot(slot));
-  for(let i=0;i<quantity;i++)await drag(floor(slot).getByRole('button',{name:new RegExp(`^${names[kind]} 한 개 꺼내기 `)}).first(),await basket().count()?basket():page.getByTestId('empty-shell-basket'));
-  if(await floor(slot).count())await drag(floor(slot),page.getByTestId('shell-stock-shelf'),true);
+  let remaining=quantity;
+  while(remaining){
+   const pack=stock(kind).first();assert(await pack.count(),`stock for ${kind} x ${remaining}`);
+   const label=await pack.getAttribute('aria-label'),amount=Math.min(remaining,Number(label.match(/, (\d+)개/)[1]));
+   await drag(pack,spot(slot));
+   for(let i=0;i<amount;i++)await drag(floor(slot).getByRole('button',{name:new RegExp(`^${names[kind]} 한 개 꺼내기 `)}).first(),await basket().count()?basket():page.getByTestId('empty-shell-basket'));
+   remaining-=amount;
+   if(await floor(slot).count())await drag(floor(slot),page.getByTestId('shell-stock-shelf'),true);
+  }
  };
  const deliver=async()=>{
   // Observe scene commits in the page; protocol polling can notice arrival late under load.
@@ -59,6 +69,6 @@ async function session(browser, mobile) {
   assert(elapsed>=1650,`counter arrival lasts ${elapsed} ms`);
   await drag(button('손님에게 건넬 봉지'),page.getByTestId('shell-delivery-target'));
  };
- return {page,errors,button,press,spot,floor,basket,stock,drag,prepare,start,take,deliver};
+ return {page,errors,button,press,spot,floor,basket,stock,drag,prepare,start,take,deliver,readOrder};
 }
 module.exports={session,names};
