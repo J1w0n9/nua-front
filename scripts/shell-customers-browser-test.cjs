@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {session}=require('./shell-browser-helpers.cjs');
 async function run(browser,mobile){
- const {page,errors,button,press,take,deliver,chooseForCustomer,waitSelection}=await session(browser,mobile);
+ const {page,errors,button,press,take,deliver,chooseForCustomer,waitSelection,readOrder}=await session(browser,mobile);
  await page.addInitScript(()=>{
   window.__arrivalSamples=[];
   const sample=()=>{
@@ -37,13 +37,13 @@ async function run(browser,mobile){
   const source=await image.locator('img').getAttribute('src');sources.push(source);
   assert(await image.locator('img').evaluate(async el=>{await el.decode();return el.complete&&el.naturalWidth>0;}));
   await image.screenshot({path:`/private/tmp/nua-customer-${mobile?'mobile':'web'}-${i+1}.png`});
-  await chooseForCustomer(['shell']);
+  await chooseForCustomer(['shell']);const order=await readOrder();
   if(i===1){
    await take('shell',1);await deliver();await page.getByTestId('order-feedback-short').waitFor();
    assert.equal(await customer(i).locator('img').getAttribute('src'),source);
    await page.getByRole('button',{name:/^봉지 .* 꺼내기$/}).waitFor();
-   await take('shell',2);
-  }else await take('shell',i+2);
+   await take('shell',order.shell-1);
+  }else await take('shell',order.shell);
   await deliver();await page.getByTestId('order-feedback-correct').waitFor();
   assert.equal(await customer(i).locator('img').getAttribute('src'),source);
   assert(Math.abs((await customer(i).boundingBox()).x-restingX)<2,'counter return does not replay entrance');
