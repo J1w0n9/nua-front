@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, customerIndexFor, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, orderReviewState, challengeFor, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, CUSTOMER_ENTER_MS, BASKET_MOVE_MS } from './game.ts';
+import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, ORDER_INVITE, ITEM_SELECTION, SELECTION_CLOSE, ORDER_RETURN, customerIndexFor, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, orderReviewState, challengeFor, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, CUSTOMER_ENTER_MS, BASKET_MOVE_MS } from './game.ts';
 import { BASKET, FLOOR, floorSlotAt, containsPoint } from './interaction.ts';
 const advance = s => reduce(s, { type: 'advance', fromScreen: s.screen });
-const choose = (kinds = DEFAULT_KINDS) => kinds.reduce((s, kind) => reduce(s, {type:'toggle-kind',kind}), createInitialState(12));
+const arrive = s => Array.from({ length: 3 }).reduce(advance, s);
+const choose = (kinds = DEFAULT_KINDS, state = createInitialState(12)) => kinds.reduce((s, kind) => reduce(s, {type:'toggle-kind',kind}), arrive(state));
+const begin = (s, kinds) => Array.from({ length: 7 }).reduce(advance, reduce(choose(kinds,s), {type:'start'}));
 const start = (kinds = DEFAULT_KINDS) => Array.from({ length: 7 }).reduce(advance, reduce(choose(kinds), {type:'start'}));
 const stage = (s, pack, slot = 0) => reduce(s, { type: 'stage-pack', pack, slot });
 const basket = (s, slot = 0) => reduce(s, { type: 'basket-floor', slot });
@@ -51,9 +53,9 @@ test('all 31 selections have only chosen kinds, varied bounded bundles and three
    s=advance(success);assert.equal(s.coins,(customer+1)*3);assert.deepEqual(orderFor(s),order);
    assert.deepEqual(stockPacks(s),stockPacks(before));conserve(s);
    assert.equal(reduce(s,{type:'advance',fromScreen:14}),s);s=advance(s);
-   if(customer<CUSTOMER_COUNT-1){assert.equal(s.selected.length,0);assert.equal(s.floor.flat().length,0);for(let i=0;i<7;i++)s=advance(s);}
+   if(customer<CUSTOMER_COUNT-1){assert.equal(s.selected.length,0);assert.equal(s.floor.flat().length,0);s=begin(s,kinds);}
   }
-  assert.equal(s.screen,24);assert.equal(advance(s).screen,-1);assert.deepEqual(reduce(s,{type:'restart'}),createInitialState(s.totalServed));
+  assert.equal(s.screen,24);assert.equal(advance(s).screen,0);assert.deepEqual(reduce(s,{type:'restart'}),createInitialState(s.totalServed));
  }
 });
 test('only same-kind shelf and floor groups merge and rejected drops preserve stock',()=>{
@@ -114,7 +116,7 @@ test('invalid actions do not mutate inventory and unchosen stock cannot be dragg
  assert.equal(stage(initialState,0),initialState);assert.equal(reduce(s,{type:'counter'}),s);
 });
 test('selection is required, locked during an order, and offered again on restart',()=>{
- assert.equal(initialState.screen,-1);assert.equal(reduce(initialState,{type:'start'}),initialState);assert.equal(advance(initialState),initialState);
+ assert.equal(initialState.screen,0);assert.equal(reduce(initialState,{type:'start'}),initialState);const selecting=arrive(initialState);assert.equal(advance(selecting),selecting);
  let s=choose(['fish','seaweed']);s=reduce(s,{type:'toggle-kind',kind:'fish'});assert.deepEqual(s.kinds,['seaweed']);
  s=reduce(s,{type:'start'});assert.equal(reduce(s,{type:'toggle-kind',kind:'shell'}),s);assert.deepEqual(reduce(s,{type:'restart'}),createInitialState(s.totalServed));
 });
@@ -185,9 +187,8 @@ test('three successful customers unlock exactly one item, through all five kinds
  for(let level=0;level<5;level++){
   assert.deepEqual(unlockedKinds(s.totalServed),ITEM_KINDS.slice(0,level+1));
   for(const kind of ITEM_KINDS.slice(level+1))assert.equal(reduce(s,{type:'toggle-kind',kind}),s);
-  s=reduce(s,{type:'toggle-kind',kind:ITEM_KINDS[level]});
-  s=reduce(s,{type:'start'});for(let i=0;i<7;i++)s=advance(s);
   for(let customer=0;customer<3;customer++){
+   s=begin(s,[ITEM_KINDS[level]]);
    const served=s.totalServed,order=orderFor(s);
    assert.equal(order[ITEM_KINDS[level]],challengeFor(s).target);
    let wrong=handOver(take(s,ITEM_KINDS[level],1));
@@ -197,11 +198,11 @@ test('three successful customers unlock exactly one item, through all five kinds
    assert.equal(reduce(s,{type:'advance',fromScreen:success.screen}),s);
    assert.equal(unlockedKinds(s.totalServed).length,Math.min(5,level+1+(customer===2?1:0)));
    s=advance(s);
-   if(customer<2){assert.equal(s.screen,0);for(let i=0;i<7;i++)s=advance(s);}
+   if(customer<2){assert.equal(s.screen,0);assert.deepEqual(s.kinds,[]);}
   }
   assert.equal(s.screen,24);assert.equal(s.coins,9);
   assert.equal(newlyUnlockedKind(s.totalServed),ITEM_KINDS[level+1]);
-  s=advance(s);assert.equal(s.screen,-1);assert.equal(s.completed,0);
+  s=advance(s);assert.equal(s.screen,0);assert.equal(s.completed,0);
   assert.deepEqual(s.kinds,[]);assert.deepEqual(s.selected,[]);assert.equal(s.floor.flat().length,0);
  }
  assert.equal(s.totalServed,15);assert.equal(unlockedKinds(s.totalServed).length,5);
@@ -213,7 +214,7 @@ test('leaving or restarting retains earned progress but cannot bypass a locked k
   assert.equal(saved.completed,total%3);assert.equal(saved.coins,total%3*3);
   assert.deepEqual(reduce({...saved,screen:7},{type:'restart'}),saved);
   const locked=ITEM_KINDS[unlockedKinds(total).length];
-  if(locked){const forged={...saved,kinds:[locked]};assert.equal(reduce(forged,{type:'start'}),forged);}
+  if(locked){const forged={...saved,screen:ITEM_SELECTION,kinds:[locked]};assert.equal(reduce(forged,{type:'start'}),forged);}
  }
  for(const invalid of [-1,NaN,Infinity,1.5])assert.deepEqual(createInitialState(invalid),initialState);
 });
@@ -233,4 +234,27 @@ test('customer identity stays consistent through order, retry and reward', () =>
 
 test('customer has time to enter and greet before the order handover',()=>{
  assert.equal(transitionDelay(0),CUSTOMER_ENTER_MS+1400);
+});
+
+
+test('every guest greets before receiving a blank selection notebook and returns it before reading',()=>{
+ let s=createInitialState(3);
+ assert.equal(s.screen,0);assert.deepEqual(s.kinds,[]);
+ assert.equal(reduce(s,{type:'toggle-kind',kind:'shell'}),s);
+ s=advance(s);assert.equal(s.screen,1);
+ s=advance(s);assert.equal(s.screen,ORDER_INVITE);
+ assert.equal(reduce(s,{type:'advance',fromScreen:1}),s);
+ s=advance(s);assert.equal(s.screen,ITEM_SELECTION);
+ assert.equal(transitionDelay(s.screen),null);assert.equal(advance(s),s);
+ assert.equal(reduce(s,{type:'start'}),s);
+ assert.equal(reduce(s,{type:'toggle-kind',kind:'clownfish'}),s);
+ s=reduce(s,{type:'toggle-kind',kind:'pufferfish'});
+ s=reduce(s,{type:'start',seed:123});assert.equal(s.screen,SELECTION_CLOSE);
+ assert.equal(reduce(s,{type:'start'}),s);assert.equal(reduce(s,{type:'toggle-kind',kind:'shell'}),s);
+ for(const next of [ORDER_RETURN,2,3,4,5,6,7]){s=advance(s);assert.equal(s.screen,next);}
+ assert.deepEqual(s.kinds,['pufferfish']);const order=orderFor(s);
+ s=advance(handOver(exact(s)));assert.deepEqual(orderFor(s),order);
+ s=advance(s);assert.equal(s.screen,0);assert.deepEqual(s.kinds,[]);
+ s=begin(s,['shell']);assert.deepEqual(s.kinds,['shell']);assert.equal(orderFor(s).pufferfish,0);
+ assert.equal(s.totalServed,4);
 });

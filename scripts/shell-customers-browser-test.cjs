@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {session}=require('./shell-browser-helpers.cjs');
 async function run(browser,mobile){
- const {page,errors,button,press,take,deliver}=await session(browser,mobile);
+ const {page,errors,button,press,take,deliver,chooseForCustomer,waitSelection}=await session(browser,mobile);
  await page.addInitScript(()=>{
   window.__arrivalSamples=[];
   const sample=()=>{
@@ -15,8 +15,8 @@ async function run(browser,mobile){
    requestAnimationFrame(sample);
   };requestAnimationFrame(sample);
  });
+ try {
  await page.goto((process.env.BASE_URL||'http://localhost:8082')+'/games/fruitstore');
- await press(page.getByTestId('choose-item-shell'));await press(button('고른 물품으로 가게 시작'));
  const sources=[];
  const customer=i=>page.getByTestId('shell-delivery-target').getByTestId(`aquarium-customer-${i}`);
  for(let i=0;i<3;i++){
@@ -37,7 +37,7 @@ async function run(browser,mobile){
   const source=await image.locator('img').getAttribute('src');sources.push(source);
   assert(await image.locator('img').evaluate(async el=>{await el.decode();return el.complete&&el.naturalWidth>0;}));
   await image.screenshot({path:`/private/tmp/nua-customer-${mobile?'mobile':'web'}-${i+1}.png`});
-  await page.getByTestId('fruitstore-screen-8').waitFor();
+  await chooseForCustomer(['shell']);
   if(i===1){
    await take('shell',1);await deliver();await page.getByTestId('order-feedback-short').waitFor();
    assert.equal(await customer(i).locator('img').getAttribute('src'),source);
@@ -53,9 +53,9 @@ async function run(browser,mobile){
  assert.equal(new Set(sources).size,3);
  await page.getByTestId('fruitstore-screen-25').waitFor();
  for(let i=0;i<3;i++)assert(await page.getByTestId(`aquarium-customer-${i}`).count()>=2);
- await page.getByTestId('shell-item-selection').waitFor();
- await press(page.getByTestId('choose-item-shell'));await press(button('고른 물품으로 가게 시작'));
+ await waitSelection();
  await customer(0).waitFor();assert.equal(await customer(0).locator('img').getAttribute('src'),sources[0]);
  assert.deepEqual(errors,[]);console.log(`PASS ${mobile?'touch':'mouse'}: original first guest, two outfits, retry/success continuity, summary and next stage`);await page.close();
+ } catch(error) { console.error('failed scene', await page.locator('[data-testid^="fruitstore-screen-"]').getAttribute('data-testid'), await page.evaluate(()=>({hidden:document.hidden, visibility:document.visibilityState})), errors); await page.screenshot({path:'/private/tmp/nua-customer-flow-failed.png'});throw error;}
 }
-(async()=>{const b=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH});try{await Promise.all([run(b,false),run(b,true)]);}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{const b=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH});try{if(process.env.MOBILE_ONLY!=='1')await run(b,false);await run(b,true);}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

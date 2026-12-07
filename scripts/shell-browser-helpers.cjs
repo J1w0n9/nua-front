@@ -2,6 +2,8 @@ const assert = require('node:assert/strict');
 const names = {shell:'조개',pufferfish:'복어',clownfish:'니모',fish:'물고기',seaweed:'해초'};
 async function session(browser, mobile) {
  const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:900},hasTouch:mobile,isMobile:mobile});
+ // Allow real handover animations to complete on slower mobile browser runs.
+ page.setDefaultTimeout(60000);
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
  const cdp=await page.context().newCDPSession(page);
  const button=name=>page.getByRole('button',{name,exact:true});
@@ -16,27 +18,32 @@ async function session(browser, mobile) {
   else{await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(tx,ty,{steps:25});await page.mouse.up();}
   await page.waitForTimeout(250);
  };
+ const waitSelection=async()=>{
+  await page.bringToFront();
+  await page.getByTestId('shell-item-selection').waitFor();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="choose-item-shell"]')?.getAttribute('aria-disabled')!=='true');
+ };
+ const chooseForCustomer=async kinds=>{
+  await waitSelection();
+  for(const kind of kinds)await press(page.getByTestId('choose-item-'+kind));
+  await press(button('고른 물품 주문서 건네기'));
+  await page.getByTestId('fruitstore-screen-8').waitFor();
+ };
  const prepare=async kinds=>{
   await page.goto((process.env.BASE_URL||'http://localhost:8082')+'/games/fruitstore');
-  await page.getByTestId('shell-item-selection').waitFor();assert(await button('고른 물품으로 가게 시작').isDisabled());
+  await waitSelection();assert(await button('고른 물품 주문서 건네기').isDisabled());
   assert.equal(await page.getByTestId('shell-stock-shelf').count(),0);
   // Earn prerequisite unlocks through real gameplay; never inject game state.
   const last=[...kinds].sort((a,b)=>Object.keys(names).indexOf(a)-Object.keys(names).indexOf(b)).at(-1);
   while(await page.getByTestId('choose-item-'+last).getAttribute('aria-disabled')==='true'){
-   await press(page.getByTestId('choose-item-shell'));
-   await press(button('고른 물품으로 가게 시작'));
    for(let customer=0;customer<3;customer++){
-    await page.getByTestId('fruitstore-screen-8').waitFor();
+    await chooseForCustomer(['shell']);
     const order=await readOrder();await take('shell',order.shell);await deliver();await page.getByTestId('fruitstore-screen-24').waitFor();
    }
-   await page.getByTestId('shell-item-selection').waitFor();
+   await waitSelection();
   }
  };
- const start=async kinds=>{
-  await prepare(kinds);
-  for(const kind of kinds)await press(page.getByTestId('choose-item-'+kind));
-  await press(button('고른 물품으로 가게 시작'));await page.getByTestId('fruitstore-screen-8').waitFor();
- };
+ const start=async kinds=>{await prepare(kinds);await chooseForCustomer(kinds);};
  const readOrder=async()=>{
   await press(button('주문서 다시 보기'));
   const label=await page.getByTestId('shell-order-contents').getAttribute('aria-label');
@@ -69,6 +76,6 @@ async function session(browser, mobile) {
   assert(elapsed>=1650,`counter arrival lasts ${elapsed} ms`);
   await drag(button('손님에게 건넬 봉지'),page.getByTestId('shell-delivery-target'));
  };
- return {page,errors,button,press,spot,floor,basket,stock,drag,prepare,start,take,deliver,readOrder};
+ return {page,errors,button,press,spot,floor,basket,stock,drag,waitSelection,chooseForCustomer,prepare,start,take,deliver,readOrder};
 }
 module.exports={session,names};

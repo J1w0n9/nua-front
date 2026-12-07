@@ -3,16 +3,11 @@ const { chromium } = require('playwright');
 const { session, names } = require('./shell-browser-helpers.cjs');
 
 async function run(browser, mobile) {
-  const { page, errors, button, press, stock, spot, floor, basket, drag, readOrder, deliver } = await session(browser, mobile);
+  const { page, errors, button, press, stock, spot, floor, basket, drag, readOrder, deliver, chooseForCustomer } = await session(browser, mobile);
   try {
   await page.goto((process.env.BASE_URL || 'http://localhost:8082') + '/games/fruitstore');
   for (let served = 0; served < 13; served++) {
-    if (served % 3 === 0) {
-      await page.getByTestId('shell-item-selection').waitFor();
-      for (const kind of Object.keys(names).slice(0, Math.min(5, 1 + served / 3))) await press(page.getByTestId('choose-item-' + kind));
-      await press(button('고른 물품으로 가게 시작'));
-    }
-    await page.getByTestId('fruitstore-screen-8').waitFor();
+    await chooseForCustomer(Object.keys(names).slice(0, Math.min(5, 1 + Math.floor(served / 3))));
     const order = await readOrder();
     assert.equal(await page.locator('[data-testid^="aquarium-compartment-"]').count(), 6);
     let merges = 0, splits = 0;
@@ -60,6 +55,7 @@ async function run(browser, mobile) {
   assert.deepEqual(errors, []);
   } catch (error) {
     await page.screenshot({ path: `/private/tmp/nua-operations-failed-${mobile ? 'mobile' : 'web'}.png` });
+    console.error('browser visibility', await page.evaluate(() => ({ hidden: document.hidden, visibility: document.visibilityState })));
     console.error(mobile ? 'touch' : 'mouse', await page.locator('[data-testid^="fruitstore-screen-"]').getAttribute('data-testid'), await page.locator('body').innerText());
     throw error;
   }

@@ -6,10 +6,10 @@ const out=path.join(require('node:os').tmpdir(),'nua-shell-difficulty');fs.mkdir
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});
  try {await Promise.all([false,true].map(async mobile=>{
-  const {page,errors,start,take,deliver,press,button,stock,readOrder}=await session(browser,mobile);
+  const {page,errors,start,take,deliver,press,button,stock,readOrder,chooseForCustomer}=await session(browser,mobile);
   await start(['pufferfish','clownfish']);
   for(let customer=0;customer<3;customer++){
-   if(customer)await page.getByTestId('fruitstore-screen-8').waitFor();
+   if(customer)await chooseForCustomer(['pufferfish','clownfish']);
    const order=await readOrder();const total=Object.values(order).reduce((a,b)=>a+b,0);
    assert.deepEqual(Object.keys(order),['pufferfish','clownfish']);
    const icons=await stock().locator('[data-testid="sea-item-image"]').evaluateAll(es=>es.map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height})));

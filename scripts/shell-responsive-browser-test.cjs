@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {session}=require('./shell-browser-helpers.cjs');
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{})});try{
  for(const mobile of [false,true]){
-  const {page,errors,button,press,spot,floor,basket,stock,drag,start,take,deliver,readOrder}=await session(browser,mobile);
+  const {page,errors,button,press,spot,floor,basket,stock,drag,start,take,deliver,readOrder,chooseForCustomer}=await session(browser,mobile);
   await start(['shell','pufferfish','clownfish']);const order=await readOrder();
   // Different kinds cannot share a floor slot, either as a whole bundle or one item.
   await drag(stock('shell').first(),spot(0));const original=await floor(0).getAttribute('aria-label');
@@ -22,7 +22,7 @@ const {session}=require('./shell-browser-helpers.cjs');
   await button(`봉지 조개 ${order.shell}개, 복어 ${order.pufferfish}개, 니모 ${order.clownfish}개 꺼내기`).waitFor();
   if(!mobile){await page.setViewportSize({width:390,height:844});await page.getByTestId('shellstore-portrait').waitFor();await basket().waitFor();await page.setViewportSize({width:1440,height:900});await page.getByTestId('shellstore-wide').waitFor();}
   await deliver();await page.getByTestId('order-feedback-correct').waitFor();await page.getByTestId('fruitstore-screen-24').waitFor();
-  await page.getByTestId('fruitstore-screen-5').waitFor();assert.match(await page.getByTestId('shell-order-contents').getAttribute('aria-label'),/조개 2개, 복어 5개, 니모 2개/);
+  await chooseForCustomer(['shell','pufferfish','clownfish']);assert.deepEqual(await readOrder(),{shell:2,pufferfish:5,clownfish:2});
   assert.deepEqual(errors,[]);console.log(`PASS ${mobile?'touch':'mouse'}: reject mixed stack, split large bundle, return stock, wrong order, correction, resize, reward and next order`);await page.close();
  }
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

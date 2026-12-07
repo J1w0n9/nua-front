@@ -1,5 +1,7 @@
+import { ItemSelection } from './ItemSelection';
+import { ORDER_INVITE, ORDER_RETURN, ITEM_SELECTION, SELECTION_CLOSE } from './game';
 import { StockCompartments } from './StockCompartments';
-import { OceanActionButton } from './OceanActionButton';
+import { Button } from './Button';
 import { UnlockReward } from './UnlockReward';
 import { ShopDialogue } from './ShopDialogue';
 import { OceanLife } from './OceanLife';
@@ -16,7 +18,7 @@ import type { ViewStyle } from 'react-native';
 
 import { CUSTOMER_COUNT, isShelf, isSuccess, orderSize, availablePack } from './game';
 import type { Action, State } from './game';
-import { ART, BasketArt, Character, Coin, GroundShadow, CounterArt, GlossyButton, OutlinedLabel, Register, AquariumArt, Shell, ShellPack, ItemCounts, SeaItem } from './PortraitArt';
+import { ART, BasketArt, Character, Coin, GroundShadow, CounterArt, Register, AquariumArt, Shell, ShellPack, ItemCounts, SeaItem } from './PortraitArt';
 import { PORTRAIT, PORTRAIT_BASKET, shelfSlots } from './portraitLayout';
 import { BASKET, SHELF, FLOOR, FLOOR_SLOTS, containsPoint, floorSlotAt, TAP_DISTANCE } from './interaction';
 
@@ -24,12 +26,7 @@ export const COLORS = { background: '#02B6EF', ink: '#143A9F' };
 export const SCREENS = ['손님 도착', '손님 맞이', '주문 받기', '주문서 열기', '주문 확인', '진열대로', '진열대 도착', '물건 고르기', '조개 담기', '주문 수량 완성', '많이 담았어요', '계산대로', '건네주기', '수량 확인', '주문 성공', '많아요', '조개 되돌리기', '수량 수정 완료', '주문 성공', '모자라요', '조개 더 담기', '수량 수정 완료', '주문 성공', '보상', '장사 완료', '오늘의 결과'].map(name => ({ name }));
 const at = (left: number, top: number, width?: number, height?: number): ViewStyle => ({ position: 'absolute', left, top, width, height });
 
-export function Button({ label, text, onPress, x, y, w = 252, h = 76, yellow = false, disabled = false }: { label: string; text: string; onPress: () => void; x: number; y: number; w?: number; h?: number; yellow?: boolean; disabled?: boolean }) {
-  const icon = text === '‹' ? 'back' : text === '✓' ? 'confirm' : null;
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [at(x, y, w, h), { opacity: disabled && !icon ? .72 : 1, transform: [{ translateY: pressed ? 2 : 0 }, { scale: pressed ? .96 : 1 }] }]}>
-    <View pointerEvents="none">{icon ? <OceanActionButton icon={icon} width={w} height={h} disabled={disabled} /> : <><GlossyButton width={w} height={h} yellow={yellow} /><View style={StyleSheet.absoluteFill}><OutlinedLabel text={text} width={w} height={h - 6} fontSize={text.length > 10 ? 22 : text.length > 7 ? 25 : 30} /></View></>}</View>
-  </Pressable>;
-}
+export { Button } from './Button';
 
 export function Header({ state, onExit }: { state: State; onExit: () => void }) {
   return <>
@@ -161,7 +158,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
         {scene === 6 && <View pointerEvents="none" style={at(145, 520)}><BasketArt count={0} width={120} height={87} /></View>}
         {(scene === 3 || scene === 4) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#123D7755' }]} />}
         <Animated.View testID="customer-greeting" pointerEvents="none" style={[StyleSheet.absoluteFill, entrance.greetingStyle]}><ShopDialogue scene={scene} wide={false} preview={preview} /></Animated.View>
-        {scene >= 1 && scene <= 4 && <OrderPresentation scene={scene} wide={false} order={order} preview={preview} review={review} onConfirm={advance} />}
+        {(scene >= 2 && scene <= 4 || scene === ORDER_INVITE || scene === ORDER_RETURN) && <OrderPresentation scene={scene} wide={false} order={order} preview={preview} review={review} onConfirm={advance} />}
         {scene === 12 ? <DraggablePack rect={counterBasket} label="손님에게 건넬 봉지" count={count} scale={scale} onTap={() => {}} onDrag={() => {}} onDrop={(x, y) => {
           if (containsPoint(customer, x, y)) dispatch({ type: 'deliver' });
           else if (x < 100 && y < 360) dispatch({ type: 'shelf' });
@@ -172,10 +169,11 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
 
         </>}
         {scene === 23 && <><View style={[at(139, 657, 112, 48), styles.reward]}><Coin size={37} /><Text style={styles.orderNumber}>+3</Text></View></>}
-        {scene > 0 && scene < 3 && <Pressable accessibilityRole="button" accessibilityLabel="손님 주문 받기" onPress={advance} style={at(185, 355, 205, 240)} />}
-        {scene >= 24 && <View style={[at(34, 188, 322, 526), styles.summary]}><Text style={styles.summaryTitle}>✓</Text><UnlockReward totalServed={state.totalServed} size={100} /><View style={{ flexDirection: 'row' }}>{Array.from({ length: state.completed }, (_, i) => <Character key={i} kind="customer" customerIndex={i} width={40} height={45} />)}</View><View style={styles.reward}><Coin size={48} /><Text testID="shellstore-total" style={styles.total}>{state.coins}</Text></View><Button label={scene === 24 ? '물품 선택으로 돌아가기' : '가게로 돌아가 새로 시작'} text={scene === 24 ? '❯' : '⟳'} x={30} y={420} w={260} yellow onPress={scene === 24 ? advance : () => dispatch({ type: 'restart' })} /></View>}
+        {scene === 2 && <Pressable accessibilityRole="button" accessibilityLabel="손님 주문 받기" onPress={advance} style={at(185, 355, 205, 240)} />}
+        {scene >= 24 && <View style={[at(34, 188, 322, 526), styles.summary]}><Text style={styles.summaryTitle}>✓</Text><UnlockReward totalServed={state.totalServed} size={100} /><View style={{ flexDirection: 'row' }}>{Array.from({ length: state.completed }, (_, i) => <Character key={i} kind="customer" customerIndex={i} width={40} height={45} />)}</View><View style={styles.reward}><Coin size={48} /><Text testID="shellstore-total" style={styles.total}>{state.coins}</Text></View><Button label={scene === 24 ? '다음 손님 맞이하기' : '가게로 돌아가 새로 시작'} text={scene === 24 ? '❯' : '⟳'} x={30} y={420} w={260} yellow onPress={scene === 24 ? advance : () => dispatch({ type: 'restart' })} /></View>}
       </>}
     </>
+    {(scene === ITEM_SELECTION || scene === SELECTION_CLOSE) && <ItemSelection state={state} wide={false} dispatch={dispatch} />}
     {preview && <View pointerEvents="none" style={StyleSheet.absoluteFill} />}
   </Animated.View>;
 }

@@ -1,3 +1,5 @@
+import { ItemSelection } from './ItemSelection';
+import { ORDER_INVITE, ORDER_RETURN, ITEM_SELECTION, SELECTION_CLOSE } from './game';
 import { StockCompartments } from './StockCompartments';
 import { UnlockReward } from './UnlockReward';
 import { ShopDialogue } from './ShopDialogue';
@@ -79,7 +81,7 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
       {scene === 23 && <View pointerEvents="none" style={[at(370, 385, 180, 55), { flexDirection: 'row', gap: 12 }]}>{[0, 1, 2].map(i => <Coin key={i} size={45} />)}</View>}
       {(scene === 3 || scene === 4 || scene >= 24) && <View pointerEvents="none" style={{ position: 'absolute', ...WEB_STAGE, backgroundColor: '#123D7755' }} />}
       <Animated.View testID="customer-greeting" pointerEvents="none" style={[{ position: 'absolute', ...WEB_STAGE }, entrance.greetingStyle]}><ShopDialogue scene={scene} wide={true} preview={preview} /></Animated.View>
-      {scene >= 1 && scene <= 4 && <OrderPresentation scene={scene} wide order={order} preview={preview} review={review} onConfirm={advance} />}
+      {(scene >= 2 && scene <= 4 || scene === ORDER_INVITE || scene === ORDER_RETURN) && <OrderPresentation scene={scene} wide order={order} preview={preview} review={review} onConfirm={advance} />}
       {scene >= 24 && <View style={[at(310, 155, 500, scene === 25 ? 380 : 330), panel, { gap: 12, paddingTop: 20, justifyContent: 'flex-start' }]}>
         <UnlockReward totalServed={state.totalServed} size={85} />
         <View style={{ flexDirection: 'row', gap: 25 }}>{Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i}><Character kind="customer" customerIndex={i} width={60} height={70} /><Text style={{ color: '#18B899', textAlign: 'center', fontSize: 24 }}>✓</Text></View>)}</View>
@@ -87,5 +89,6 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
         {scene === 25 && <Button label="가게로 돌아가 새로 시작" text="⟳" x={130} y={290} w={240} h={65} yellow onPress={() => dispatch({ type: 'restart' })} />}
       </View>}
     </>}
+    {(scene === ITEM_SELECTION || scene === SELECTION_CLOSE) && <ItemSelection state={state} wide dispatch={dispatch} />}
   </Animated.View>;
 }

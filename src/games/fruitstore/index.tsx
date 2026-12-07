@@ -1,4 +1,3 @@
-import { ItemSelection } from './ItemSelection';
 import { GameText as Text } from '@/components/GameText';
 import { useEffect, useReducer, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
@@ -69,7 +68,7 @@ export function FruitStoreScene(_props: GameSceneProps) {
       {wide && <Image testID="shellstore-web-background" source={require('../../assets/design/bg/ocean.png')} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />}
       <View testID={wide ? 'shellstore-wide' : 'shellstore-portrait'} style={stageSize} aria-hidden={orderOpen} accessibilityElementsHidden={orderOpen} importantForAccessibility={orderOpen ? 'no-hide-descendants' : 'auto'}>
         <View pointerEvents={preview ? 'none' : 'auto'} style={[styles.stage, stageTransform]}>
-          <>{shown.screen === -1 ? <ItemSelection state={state} wide={wide} dispatch={send} onExit={back} /> : <Board state={shown} scale={scale} preview={preview} dispatch={send} onExit={back} onOrder={() => { if (!preview) setOrderOpen(true); }} />}</>
+          <Board state={shown} scale={scale} preview={preview} dispatch={send} onExit={back} onOrder={() => { if (!preview) setOrderOpen(true); }} />
         </View>
       </View>
       <Modal visible={orderOpen && !preview} transparent animationType="none" supportedOrientations={['portrait', 'portrait-upside-down', 'landscape-left', 'landscape-right']} onRequestClose={() => setOrderOpen(false)}>

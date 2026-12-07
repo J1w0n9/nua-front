@@ -29,6 +29,11 @@ export const packShells = (pack: number): number[] => {
   return Array.from({ length: SHELL_PACKS[pack] }, (_, i) => start + i);
 };
 export const CUSTOMER_COUNT = 3;
+export const ORDER_INVITE = -3;
+export const ITEM_SELECTION = -1;
+export const SELECTION_CLOSE = -2;
+export const ORDER_RETURN = -4;
+export const SELECTION_MOTION_MS = 650;
 export const REWARD = 3;
 export const unlockedKinds = (totalServed: number): readonly ItemKind[] => ITEM_KINDS.slice(0, Math.min(ITEM_KINDS.length, 1 + Math.floor(totalServed / CUSTOMER_COUNT)));
 export const newlyUnlockedKind = (totalServed: number): ItemKind | undefined => totalServed > 0 && totalServed % CUSTOMER_COUNT === 0 ? ITEM_KINDS[totalServed / CUSTOMER_COUNT] : undefined;
@@ -102,7 +107,7 @@ export const emptyFloor = (): number[][] => Array.from({ length: 6 }, () => []);
 export function createInitialState(totalServed = 0): State {
   const saved = Number.isSafeInteger(totalServed) && totalServed >= 0 ? totalServed : 0;
   const completed = saved % CUSTOMER_COUNT;
-  return { screen: -1, stockSeed: 0, kinds: [], selected: [], floor: emptyFloor(), completed, totalServed: saved, coins: completed * REWARD, correction: null };
+  return { screen: 0, stockSeed: 0, kinds: [], selected: [], floor: emptyFloor(), completed, totalServed: saved, coins: completed * REWARD, correction: null };
 }
 export const initialState: State = createInitialState();
 /** Random order per visit/customer, stable while dragging or reviewing an order. */
@@ -176,11 +181,11 @@ function shelfScreen(items: number[], correction: Correction, target: Counts) {
 export function gameReducer(state: State, action: Action): State {
   const target = orderFor(state);
   if (action.type === 'toggle-kind') {
-    if (state.screen !== -1 || !unlockedKinds(state.totalServed).includes(action.kind)) return state;
+    if (state.screen !== ITEM_SELECTION || !unlockedKinds(state.totalServed).includes(action.kind)) return state;
     const kinds = state.kinds.includes(action.kind) ? state.kinds.filter(kind => kind !== action.kind) : ITEM_KINDS.filter(kind => state.kinds.includes(kind) || kind === action.kind);
     return { ...state, kinds };
   }
-  if (action.type === 'start') return state.screen === -1 && state.kinds.length > 0 && state.kinds.every(kind => unlockedKinds(state.totalServed).includes(kind)) ? { ...state, screen: 0, stockSeed: (action.seed ?? state.stockSeed) >>> 0 } : state;
+  if (action.type === 'start') return state.screen === ITEM_SELECTION && state.kinds.length > 0 && state.kinds.every(kind => unlockedKinds(state.totalServed).includes(kind)) ? { ...state, screen: SELECTION_CLOSE, stockSeed: (action.seed ?? state.stockSeed) >>> 0 } : state;
   if (action.type === 'restart') return createInitialState(state.totalServed);
   if (action.type === 'stage-pack') {
     if (!isShelf(state.screen)) return state;
@@ -234,18 +239,22 @@ export function gameReducer(state: State, action: Action): State {
     const correction = state.screen === 15 ? 'excess' : state.screen === 19 ? 'short' : state.correction;
     return { ...state, correction, screen: shelfScreen(state.selected, correction, target) };
   }
-  if (state.screen === -1) return state;
+  if (state.screen === ITEM_SELECTION) return state;
   // Ignore callbacks from a screen that has already transitioned (double taps or queued timers).
   if (action.type !== 'advance' || action.fromScreen !== state.screen) return state;
+  if (state.screen === 1) return { ...state, screen: ORDER_INVITE };
+  if (state.screen === ORDER_INVITE) return { ...state, screen: ITEM_SELECTION };
+  if (state.screen === SELECTION_CLOSE) return { ...state, screen: ORDER_RETURN };
+  if (state.screen === ORDER_RETURN) return { ...state, screen: 2 };
   if (state.screen === 15 || state.screen === 19) return gameReducer(state, { type: 'shelf' });
-  if (state.screen <= 6) return { ...state, screen: state.screen + 1 };
+  if (state.screen >= 0 && state.screen <= 6) return { ...state, screen: state.screen + 1 };
   if (state.screen === 11 || state.screen === 12) return { ...state, screen: state.screen + 1 };
   if (state.screen === 13) {
     const screen = hasExcess(state.selected, target) ? 15 : !orderMatches(state.selected, target) ? 19 : state.correction === 'excess' ? 18 : state.correction === 'short' ? 22 : 14;
     return { ...state, screen };
   }
   if (isSuccess(state.screen)) return { ...state, screen: 23, completed: state.completed + 1, totalServed: state.totalServed + 1, coins: state.coins + REWARD };
-  if (state.screen === 23) return state.completed === CUSTOMER_COUNT ? { ...state, screen: 24 } : { ...state, screen: 0, selected: [], floor: emptyFloor(), correction: null };
+  if (state.screen === 23) return state.completed === CUSTOMER_COUNT ? { ...state, screen: 24 } : { ...state, screen: 0, kinds: [], selected: [], floor: emptyFloor(), correction: null };
   if (state.screen === 24) return createInitialState(state.totalServed);
   return state;
 }
@@ -257,6 +266,9 @@ export const BASKET_MOVE_MS = 1000;
 export const CUSTOMER_ENTER_MS = 900;
 
 export function transitionDelay(screen: number): number | null {
+  if (screen === ORDER_INVITE) return ORDER_MOVE_MS + 1400;
+  if (screen === SELECTION_CLOSE) return SELECTION_MOTION_MS + 200;
+  if (screen === ORDER_RETURN) return ORDER_MOVE_MS + 400;
   if (screen === 0) return CUSTOMER_ENTER_MS + 1400;
   if ([1, 2].includes(screen)) return 2000;
   if (screen === 24) return 3200;

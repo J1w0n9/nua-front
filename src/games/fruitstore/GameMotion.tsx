@@ -5,7 +5,7 @@ import { Character } from './PortraitArt';
 import type { Action } from './game';
 import { CUSTOMER_ENTER_MS } from './game';
 
-function useReducedMotion(initial: boolean | null = true) {
+export function useReducedMotion(initial: boolean | null = true) {
   const [reduced, setReduced] = useState(initial);
   useEffect(() => {
     let mounted = true;
