@@ -164,7 +164,7 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
               justifyContent: 'center',
             }}
           >
-            <MartImagePlaceholder imageSrc={getMartWordImage(word)} className="w-[280px] h-[200px] rounded-2xl" />
+            <MartImagePlaceholder imageSrc={getMartWordImage(word)} width={280} height={200} borderRadius={16} />
           </View>
           <OceanRetryButton onPress={handleRetry} />
         </View>
@@ -182,7 +182,7 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
               justifyContent: 'center',
             }}
           >
-            <MartImagePlaceholder imageSrc={getMartWordImage(word)} className="w-[300px] h-[80px] rounded-xl" />
+            <MartImagePlaceholder imageSrc={getMartWordImage(word)} width={300} height={80} borderRadius={12} />
           </View>
           <ProductTagCard syllables={syllables} filled={filled} />
           <View className="flex-row flex-wrap gap-3 w-[320px] justify-center">
@@ -199,11 +199,14 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
 const SLOT_HEIGHT = 36;
 const SLOT_GAP = 4;
 
-// belowLayout이면 자모 하나당 한 줄(2~3줄), 옆붙는 레이아웃이면 자음+모음이 한 줄을
-// 같이 쓰고 받침만 그 아래 한 줄(1~2줄) — 그래서 음절마다 줄 수가 다를 수 있다.
+// 오른쪽에 붙는 모음(ㅏ·ㅣ·ㅔ…)과 그 앞 자음은 같은 너비의 세로로 긴 칸(두 줄 높이)으로 나란히 그린다.
+const SIDE_VOWEL_ROWS = 2;
+
+// belowLayout이면 자모 하나당 한 줄(2~3줄), 옆붙는 레이아웃이면 자음 옆에 세로로 긴 모음(두 줄)이
+// 오고 받침이 있으면 그 아래 한 줄(2~3줄) — 그래서 음절마다 줄 수가 다를 수 있다.
 function rowCount(syllable: MartSyllableSlots, belowLayout: boolean): number {
   if (belowLayout) return syllable.length;
-  return syllable.length > 2 ? 2 : 1;
+  return SIDE_VOWEL_ROWS + (syllable.length > 2 ? 1 : 0);
 }
 
 function blockHeight(rows: number): number {
@@ -266,14 +269,25 @@ function SyllableBlock({
   const [cho, jung, jong] = syllable;
   const belowLayout = vowelSitsBelow(jung.jamo);
 
-  const choSlot = <JamoSlot slot={cho} filledJamo={filled[`${syllableIndex}-0`]} showErrors={showErrors} />;
-  const jungSlot = <JamoSlot slot={jung} filledJamo={filled[`${syllableIndex}-1`]} showErrors={showErrors} />;
+  // 오른쪽에 붙는 모음이면 그 앞 자음도 모음과 같은 높이로 세로로 길게 그린다.
+  const sideHeight = belowLayout ? SLOT_HEIGHT : blockHeight(SIDE_VOWEL_ROWS);
+  const choSlot = (
+    <JamoSlot slot={cho} filledJamo={filled[`${syllableIndex}-0`]} showErrors={showErrors} height={sideHeight} />
+  );
+  const jungSlot = (
+    <JamoSlot
+      slot={jung}
+      filledJamo={filled[`${syllableIndex}-1`]}
+      showErrors={showErrors}
+      height={sideHeight}
+    />
+  );
   const jongSlot = jong ? (
     <JamoSlot slot={jong} filledJamo={filled[`${syllableIndex}-2`]} showErrors={showErrors} />
   ) : null;
 
   return (
-    <View style={{ width: 84, minHeight, justifyContent: 'center', gap: 4 }}>
+    <View style={{ width: 84, minHeight, justifyContent: 'center', gap: SLOT_GAP }}>
       {belowLayout ? (
         <>
           {choSlot}
@@ -282,7 +296,7 @@ function SyllableBlock({
         </>
       ) : (
         <>
-          <View style={{ flexDirection: 'row', gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: SLOT_GAP }}>
             <View style={{ flex: 1 }}>{choSlot}</View>
             <View style={{ flex: 1 }}>{jungSlot}</View>
           </View>
@@ -297,10 +311,12 @@ function JamoSlot({
   slot,
   filledJamo,
   showErrors,
+  height = SLOT_HEIGHT,
 }: {
   slot: MartJamoSlot;
   filledJamo?: string;
   showErrors?: boolean;
+  height?: number;
 }) {
   const display = slot.given ? slot.jamo : filledJamo;
 
@@ -333,7 +349,7 @@ function JamoSlot({
   return (
     <View
       style={{
-        height: 36,
+        height,
         borderRadius: 10,
         alignItems: 'center',
         justifyContent: 'center',

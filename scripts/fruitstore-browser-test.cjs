@@ -24,7 +24,7 @@ const assert = require('node:assert/strict');
     const base = process.env.BASE_URL || 'http://localhost:8082';
     await page.goto(base);
     await button('이전 게임').click();
-    await button('조개 상점').click();
+    await button('꼬마 수족관').click();
     await button('조개 5개 주문 확인').waitFor();
     assert.equal(await page.getByTestId('shellstore-welcome').count(), 0);
     for (let customer = 0; customer < 4; customer++) {

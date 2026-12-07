@@ -3,10 +3,9 @@ import type { Piece } from './game/types';
 
 // Painted details stay inside each existing collision shape and rotate with the piece.
 const FACES: Record<number, string> = {
-  1: 'pearl', 2: 'body', 3: 'head', 4: 'stem', 5: 'shell', 6: 'body',
+  1: 'pearl', 2: 'body', 3: 'head', 4: 'stem', 5: 'shell', 6: 'head',
   7: 'body', 8: 'cap', 9: 'hull', 10: 'head', 11: 'body', 12: 'body',
-  13: 'body', 14: 'leafMiddle', 15: 'arch', 16: 'hull', 17: 'shell',
-  18: 'body', 19: 'tower', 20: 'hall'
+  13: 'body', 15: 'body', 16: 'tower', 17: 'hall'
 };
 
 export function OceanPieceDetail({ piece }: { piece: Piece }) {
@@ -18,7 +17,7 @@ export function OceanPieceDetail({ piece }: { piece: Piece }) {
   const h = piece.height;
   const face = FACES[stage] === part;
   const unit = Math.min(w, h);
-  const cy = stage === 20 ? h * .18 : piece.shape === 'dome' ? h * .63 : h * .5;
+  const cy = stage === 17 ? h * .18 : piece.shape === 'dome' ? h * .63 : h * .5;
   const eye = Math.max(1.5, unit * 0.045);
   return <G>
     {(/shell|cap|head/.test(part) && piece.shape === 'dome') && <G stroke="#FFFFFF55" strokeWidth={Math.max(2, w * 0.025)} strokeLinecap="round">
@@ -28,7 +27,7 @@ export function OceanPieceDetail({ piece }: { piece: Piece }) {
     {(/leg|arm|flipper/.test(part)) && <G fill="#FFFFFF70">
       {[.3,.55,.8].map(y => <Circle key={y} cx={w * .5} cy={h * y} r={Math.min(w * .18,h * .09)} />)}
     </G>}
-    {part === 'body' && [2,6,11,13].includes(stage) && <G fill="#FFFFFF45">
+    {part === 'body' && [2,11,13].includes(stage) && <G fill="#FFFFFF45">
       {[.25,.45,.65].map(x => <Ellipse key={x} cx={w * x} cy={h * .24} rx={w * .055} ry={h * .035} />)}
     </G>}
     {part.startsWith('window') && <G><Circle cx={w/2} cy={h/2} r={unit*.39} fill="#30A9D7" stroke="#FFF2C8" strokeWidth={unit*.12} /><Ellipse cx={w*.4} cy={h*.35} rx={w*.12} ry={h*.08} fill="white" /></G>}
@@ -36,7 +35,7 @@ export function OceanPieceDetail({ piece }: { piece: Piece }) {
     {face && <G>
       <Ellipse cx={w*.32} cy={cy+eye*1.8} rx={eye*1.8} ry={eye} fill="#FF91B2" opacity={.85} />
       <Ellipse cx={w*.68} cy={cy+eye*1.8} rx={eye*1.8} ry={eye} fill="#FF91B2" opacity={.85} />
-      {![2, 10, 11, 13].includes(stage) && <G><Circle cx={w*.4} cy={cy} r={eye} fill="#253D68" /><Circle cx={w*.6} cy={cy} r={eye} fill="#253D68" />
+      {![2, 10].includes(stage) && <G><Circle cx={w*.4} cy={cy} r={eye} fill="#253D68" /><Circle cx={w*.6} cy={cy} r={eye} fill="#253D68" />
       <Circle cx={w*.4-eye*.25} cy={cy-eye*.3} r={eye*.28} fill="white" /><Circle cx={w*.6-eye*.25} cy={cy-eye*.3} r={eye*.28} fill="white" /></G>}
       <Path d={`M${w*.46} ${cy+eye*1.7} Q${w*.5} ${cy+eye*3.4} ${w*.54} ${cy+eye*1.7}`} fill="none" stroke="#694374" strokeWidth={Math.max(1.5,eye*.65)} strokeLinecap="round" />
     </G>}

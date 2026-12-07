@@ -6,7 +6,7 @@ import { MartIcon } from '@/components/mart/MartIcon';
 import { MART_AWNING_COLORS, MartShelfPlank, MartStall } from '@/components/mart/MartStall';
 import { OceanBackground } from '@/components/mart/OceanBackground';
 import { OceanTopBar } from '@/components/mart/OceanTopBar';
-import { getMartWordImage, hasOwnIconBackground } from '@/data/martWordImages';
+import { getMartWordImage } from '@/data/martWordImages';
 import { isRowUnlocked, MART_CORNERS } from '@/data/martWords';
 import type { MartCornerId } from '@/enums';
 import { useMartStore } from '@/store/useMartStore';
@@ -91,11 +91,7 @@ export default function MartCornerScreen() {
               <Image
                 source={wordImage}
                 resizeMode="contain"
-                style={
-                  hasOwnIconBackground(word)
-                    ? { width: productHeight, height: productHeight, borderRadius: 20 }
-                    : { width: productHeight * 0.75, height: productHeight * 0.75 }
-                }
+                style={{ width: productHeight * 0.75, height: productHeight * 0.75 }}
               />
             </View>
           ) : (

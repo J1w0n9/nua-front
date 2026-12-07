@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import { getMartWordImage } from '@/data/martWordImages';
 import { OceanProgressPill } from '../OceanDecor';
 import { MartImagePlaceholder } from '../MartImagePlaceholder';
-import { FONT } from '@/theme';
+import { QuizOptionButton } from './QuizOptionButton';
 
 interface StageMeaningQuizProps {
   word: string;
@@ -17,13 +17,17 @@ const STEP_INDEX = 1;
 const STEP_COUNT = 5;
 
 export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizProps) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const [solved, setSolved] = useState(false);
+  // 이미 고른 틀린 보기들. 다시 누를 수 없게 비활성화한다.
+  const [wrongOptions, setWrongOptions] = useState<ReadonlySet<string>>(() => new Set());
 
   function handleSelect(option: string) {
-    setSelected(option);
     if (option === word) {
+      setSolved(true);
       onCorrect();
+      return;
     }
+    setWrongOptions((current) => new Set(current).add(option));
   }
 
   return (
@@ -31,7 +35,8 @@ export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizP
       <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
         <OceanProgressPill stepIndex={STEP_INDEX} stepCount={STEP_COUNT} />
       </View>
-      <View className="flex-1 items-center justify-between py-6">
+      {/* 그림은 화면 위쪽 끝, 보기는 아래쪽 끝에 붙지 않도록 남는 공간을 고르게 나눈다. */}
+      <View className="flex-1 items-center justify-evenly py-6">
         <View
           style={{
             width: 260,
@@ -54,31 +59,17 @@ export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizP
             </Defs>
             <Circle cx={93} cy={93} r={93} fill="url(#meaning-quiz-glow)" />
           </Svg>
-          <MartImagePlaceholder imageSrc={getMartWordImage(word)} className="w-[160px] h-[150px] rounded-2xl" />
+          <MartImagePlaceholder imageSrc={getMartWordImage(word)} width={160} height={150} borderRadius={16} />
         </View>
         <View className="w-[280px] gap-3">
-          {options.map((option) => {
-            const isSelected = selected === option;
-            return (
-              <Pressable
-                key={option}
-                onPress={() => handleSelect(option)}
-                style={{
-                  height: 64,
-                  borderRadius: 32,
-                  paddingHorizontal: 20,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'white',
-                  borderWidth: 3,
-                  borderColor: isSelected ? '#FF8A1F' : '#8FD0FF',
-                }}
-              >
-                <Text style={{ fontSize: 20, fontFamily: FONT, color: '#1B3A6B' }}>{option}</Text>
-              </Pressable>
-            );
-          })}
+          {options.map((option) => (
+            <QuizOptionButton
+              key={option}
+              label={option}
+              state={wrongOptions.has(option) ? 'wrong' : solved && option === word ? 'correct' : 'idle'}
+              onPress={() => handleSelect(option)}
+            />
+          ))}
         </View>
       </View>
     </>

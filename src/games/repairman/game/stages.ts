@@ -50,12 +50,9 @@ export const STAGES: StageConfig[] = [
   { id: 12, name: OCEAN_STAGES[11].name, parts: OCEAN_STAGES[11].parts, slots: false, connectors: false, rotate: true, flip: false, dependency: false },
   { id: 13, name: OCEAN_STAGES[12].name, parts: OCEAN_STAGES[12].parts, slots: false, connectors: false, rotate: true, flip: false, dependency: false },
   { id: 14, name: OCEAN_STAGES[13].name, parts: OCEAN_STAGES[13].parts, slots: false, connectors: false, rotate: false, flip: true, dependency: false },
-  { id: 15, name: OCEAN_STAGES[14].name, parts: OCEAN_STAGES[14].parts, slots: false, connectors: false, rotate: false, flip: true, dependency: false },
-  { id: 16, name: OCEAN_STAGES[15].name, parts: OCEAN_STAGES[15].parts, slots: false, connectors: false, rotate: false, flip: true, dependency: false },
-  { id: 17, name: OCEAN_STAGES[16].name, parts: OCEAN_STAGES[16].parts, slots: false, connectors: false, rotate: true, flip: true, dependency: false },
-  { id: 18, name: OCEAN_STAGES[17].name, parts: OCEAN_STAGES[17].parts, slots: false, connectors: false, rotate: true, flip: true, dependency: false },
-  { id: 19, name: OCEAN_STAGES[18].name, parts: OCEAN_STAGES[18].parts, slots: false, connectors: false, rotate: true, flip: true, dependency: false },
-  { id: 20, name: OCEAN_STAGES[19].name, parts: OCEAN_STAGES[19].parts, slots: false, connectors: false, rotate: true, flip: true, dependency: true }
+  { id: 15, name: OCEAN_STAGES[14].name, parts: OCEAN_STAGES[14].parts, slots: false, connectors: false, rotate: true, flip: true, dependency: false },
+  { id: 16, name: OCEAN_STAGES[15].name, parts: OCEAN_STAGES[15].parts, slots: false, connectors: false, rotate: true, flip: true, dependency: false },
+  { id: 17, name: OCEAN_STAGES[16].name, parts: OCEAN_STAGES[16].parts, slots: false, connectors: false, rotate: true, flip: true, dependency: true },
 ];
 
 export function tiltFor(index: number) {

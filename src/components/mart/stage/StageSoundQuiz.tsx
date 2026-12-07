@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import { useMartWordSound } from '@/hooks/useMartWordSound';
 import { OceanSoundButton } from '../OceanCircleButton';
 import { OceanProgressPill } from '../OceanDecor';
-import { FONT } from '@/theme';
+import { QuizOptionButton } from './QuizOptionButton';
 
 interface StageSoundQuizProps {
   word: string;
@@ -16,7 +16,9 @@ const STEP_INDEX = 2;
 const STEP_COUNT = 5;
 
 export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const [solved, setSolved] = useState(false);
+  // 이미 고른 틀린 보기들. 다시 누를 수 없게 비활성화한다.
+  const [wrongOptions, setWrongOptions] = useState<ReadonlySet<string>>(() => new Set());
   const playWordSound = useMartWordSound(word);
 
   useEffect(() => {
@@ -24,10 +26,12 @@ export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps
   }, [word]);
 
   function handleSelect(option: string) {
-    setSelected(option);
     if (option === word) {
+      setSolved(true);
       onCorrect();
+      return;
     }
+    setWrongOptions((current) => new Set(current).add(option));
   }
 
   return (
@@ -35,31 +39,18 @@ export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps
       <View style={{ paddingHorizontal: 14, paddingTop: 10 }}>
         <OceanProgressPill stepIndex={STEP_INDEX} stepCount={STEP_COUNT} />
       </View>
-      <View className="flex-1 items-center justify-between py-6">
-        <OceanSoundButton onPress={playWordSound} />
+      {/* 소리 버튼은 화면 위쪽 끝, 보기는 아래쪽 끝에 붙지 않도록 남는 공간을 고르게 나눈다. */}
+      <View className="flex-1 items-center justify-evenly py-6">
+        <OceanSoundButton displaySize={120} onPress={playWordSound} />
         <View className="w-[280px] gap-3">
-          {options.map((option) => {
-            const isSelected = selected === option;
-            return (
-              <Pressable
-                key={option}
-                onPress={() => handleSelect(option)}
-                style={{
-                  height: 64,
-                  borderRadius: 32,
-                  paddingHorizontal: 20,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'white',
-                  borderWidth: 3,
-                  borderColor: isSelected ? '#FF8A1F' : '#8FD0FF',
-                }}
-              >
-                <Text style={{ fontSize: 20, fontFamily: FONT, color: '#1B3A6B' }}>{option}</Text>
-              </Pressable>
-            );
-          })}
+          {options.map((option) => (
+            <QuizOptionButton
+              key={option}
+              label={option}
+              state={wrongOptions.has(option) ? 'wrong' : solved && option === word ? 'correct' : 'idle'}
+              onPress={() => handleSelect(option)}
+            />
+          ))}
         </View>
       </View>
     </>

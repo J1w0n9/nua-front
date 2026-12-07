@@ -46,7 +46,7 @@ require('node:fs').mkdirSync(outputDir, { recursive: true });
   await page.getByRole('button', { name: '완료', exact: true }).click();
   await page.getByTestId('daiso-complete').waitFor();
   await page.getByRole('button', { name: '스테이지 지도', exact: true }).click();
-  await page.getByText('✓ 꽃을 도와줬어요!', { exact: true }).waitFor();
+  await page.getByText('1 ✓', { exact: true }).waitFor();
   await page.setViewportSize({ width: 844, height: 390 });
   await page.getByTestId('daiso-stage-1').click();
   await page.getByRole('button', { name: '다음 이야기', exact: true }).click();

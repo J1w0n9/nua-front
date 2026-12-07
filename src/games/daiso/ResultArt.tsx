@@ -48,3 +48,14 @@ export function ResultArt({ item, page, size }: { item: Item; page: number; size
   const scenes: OceanScene[] = item === 'bucket' ? ['carry', 'scoop', 'pour', 'happy'] : ['carry', 'scoop', 'leak'];
   return <OceanStoryPanel scene={scenes[page]} size={size} item={item} />;
 }
+
+/** The request is water for a flower, without naming the correct tool. */
+export function FlowerRequest() {
+  return <Svg width={120} height={50} viewBox="0 0 120 50">
+    <Path d="M18 4Q-5 34 18 40Q41 34 18 4Z" fill="#55C9F2" stroke="#168FBF" strokeWidth="2" />
+    <Path d="M44 25H67M60 18L67 25L60 32" stroke="#168FBF" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <Path d="M95 44V23M95 36Q82 22 82 36Q86 43 95 39" stroke="#61B98D" strokeWidth="4" fill="#83D6A5" />
+    {[0,60,120,180,240,300].map(angle => <Ellipse key={angle} cx="95" cy="11" rx="5" ry="8" fill="#FF95BD" transform={`rotate(${angle} 95 20)`} />)}
+    <Circle cx="95" cy="20" r="6" fill="#FFD85B" />
+  </Svg>;
+}

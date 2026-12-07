@@ -1,14 +1,18 @@
+import { GameText as Text } from '@/components/GameText';
 import { useEffect, useReducer, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { AccessibilityInfo, AppState, Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, AppState, Image, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStageRouter } from '@/hooks/useStageRouter';
+import { useAquariumStore } from '@/store/useAquariumStore';
 import type { GameSceneProps } from '../types';
-import { gameReducer, initialState, isShelf, orderSize, transitionDelay } from './game';
+import { gameReducer, createInitialState, CUSTOMER_COUNT, REWARD, DEFAULT_KINDS, isShelf, orderFor, orderReviewState, orderItems, describeCounts, describeItems, transitionDelay } from './game';
 import { COLORS, FruitStoreBoard, SCREENS } from './Scene';
-import { PORTRAIT, portraitGeometry } from './portraitLayout';
+import { WebFruitStoreBoard } from './WebBoard';
+import { WEB_STAGE, isWideShellLayout } from './webLayout';
+import { PORTRAIT } from './portraitLayout';
 import type { Action } from './game';
 
 export function FruitStoreScene(_props: GameSceneProps) {
@@ -17,12 +21,20 @@ export function FruitStoreScene(_props: GameSceneProps) {
   const requested = Number(params.screen);
   const preview = Number.isInteger(requested) && requested >= 1 && requested <= SCREENS.length;
   const [previewIndex, setPreviewIndex] = useState(preview ? requested - 1 : 0);
-  const [state, dispatch] = useReducer(gameReducer, initialState);
+  const [state, dispatch] = useReducer(gameReducer, useAquariumStore.getState().totalServed, createInitialState);
+  useEffect(() => { if (!preview) useAquariumStore.getState().remember(state.totalServed); }, [state.totalServed, preview]);
   const [orderOpen, setOrderOpen] = useState(false);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const geometry = portraitGeometry(width - insets.left - insets.right, height - insets.top - insets.bottom);
+  const availableWidth = width - insets.left - insets.right;
+  const availableHeight = height - insets.top - insets.bottom;
+  const touchPhone = Platform.OS === 'web' && typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches && Math.min(width, height) < 600;
+  const wide = isWideShellLayout(Platform.OS, availableWidth, availableHeight, touchPhone);
+  const design = wide ? WEB_STAGE : PORTRAIT;
+  const fit = Math.max(0, Math.min(availableWidth / design.width, availableHeight / design.height));
+  const geometry = { scale: fit, width: design.width * fit, height: design.height * fit };
+  const Board = wide ? WebFruitStoreBoard : FruitStoreBoard;
   const { scale } = geometry;
   useEffect(() => { if (preview) setPreviewIndex(requested - 1); }, [requested, preview]);
   useEffect(() => {
@@ -37,31 +49,34 @@ export function FruitStoreScene(_props: GameSceneProps) {
     return () => clearTimeout(timer);
   }, [state.screen, preview, active, orderOpen]);
   useEffect(() => {
-    if (!preview && isShelf(state.screen)) AccessibilityInfo.announceForAccessibility(`바구니에 조개 ${state.selected.length}개. 주문은 ${orderSize(state)}개예요.`);
+    if (!preview && isShelf(state.screen)) AccessibilityInfo.announceForAccessibility(`봉지: ${describeItems(state.selected)}. 주문: ${describeCounts(orderFor(state))}.`);
   }, [state.selected.length, state.screen, preview]);
 
-  const previewCount = [10, 15, 16].includes(previewIndex) ? 6 : [8, 19, 20].includes(previewIndex) ? 3 : previewIndex >= 9 ? 5 : 0;
-  const shown = preview ? { ...state, screen: previewIndex, selected: Array.from({ length: previewCount }, (_, i) => i), completed: previewIndex >= 24 ? 4 : 0, coins: previewIndex >= 24 ? 12 : 0 } : state;
+  const previewOrder = orderFor({ ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex });
+  const previewItems = previewIndex < 8 ? [] : orderItems({ ...previewOrder, shell: previewOrder.shell + ([10, 15, 16].includes(previewIndex) ? 1 : [8, 19, 20].includes(previewIndex) ? -1 : 0) });
+  const shown = preview ? { ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex, selected: previewItems, completed: previewIndex >= 24 ? CUSTOMER_COUNT : 0, coins: previewIndex >= 24 ? CUSTOMER_COUNT * REWARD : 0 } : state;
   const send = (action: Action) => {
     if (preview) return;
     dispatch(action);
   };
   const safeArea = { paddingLeft: insets.left, paddingRight: insets.right, paddingTop: insets.top, paddingBottom: insets.bottom };
-  const stageSize = { width: geometry.width, height: geometry.height };
-  const stageTransform = { width: PORTRAIT.width, height: PORTRAIT.height, left: (geometry.width - PORTRAIT.width) / 2, top: (geometry.height - PORTRAIT.height) / 2, transform: [{ scale }] };
+  const stageSize = wide ? { width: availableWidth, height: availableHeight } : { width: geometry.width, height: geometry.height };
+  const stageTransform = { width: design.width, height: design.height, left: (stageSize.width - design.width) / 2, top: (stageSize.height - design.height) / 2, transform: [{ scale }] };
   return (
     <View style={[styles.root, safeArea]}>
       <StatusBar hidden />
-      <View style={stageSize} aria-hidden={orderOpen} accessibilityElementsHidden={orderOpen} importantForAccessibility={orderOpen ? 'no-hide-descendants' : 'auto'}>
+      {wide && <Image testID="shellstore-web-background" source={require('../../assets/design/bg/ocean.png')} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />}
+      <View testID={wide ? 'shellstore-wide' : 'shellstore-portrait'} style={stageSize} aria-hidden={orderOpen} accessibilityElementsHidden={orderOpen} importantForAccessibility={orderOpen ? 'no-hide-descendants' : 'auto'}>
         <View pointerEvents={preview ? 'none' : 'auto'} style={[styles.stage, stageTransform]}>
-          <FruitStoreBoard state={shown} scale={scale} preview={preview} dispatch={send} onExit={back} onOrder={() => { if (!preview) setOrderOpen(true); }} />
+          <Board state={shown} scale={scale} preview={preview} dispatch={send} onExit={back} onOrder={() => { if (!preview) setOrderOpen(true); }} />
         </View>
       </View>
       <Modal visible={orderOpen && !preview} transparent animationType="none" supportedOrientations={['portrait', 'portrait-upside-down', 'landscape-left', 'landscape-right']} onRequestClose={() => setOrderOpen(false)}>
         <View style={[styles.root, safeArea]} accessibilityViewIsModal>
+          {wide && <Image source={require('../../assets/design/bg/ocean.png')} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />}
           <View style={stageSize}>
             <View style={[styles.stage, stageTransform]}>
-              <FruitStoreBoard state={{ ...state, screen: 4 }} scale={scale} preview={false} dispatch={() => setOrderOpen(false)} onExit={() => setOrderOpen(false)} onOrder={() => {}} />
+              <Board review state={orderReviewState(state)} scale={scale} preview={false} dispatch={() => setOrderOpen(false)} onExit={() => setOrderOpen(false)} onOrder={() => {}} />
             </View>
           </View>
         </View>
