@@ -4,7 +4,6 @@ import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withSequence,
   withSpring,
   withTiming,
@@ -29,8 +28,8 @@ export function StepClearOverlay({ message = '정답이야!' }: StepClearOverlay
     backdrop.value = withTiming(1, { duration: 180 });
     pop.value = withSequence(withSpring(1.15, { damping: 7, stiffness: 180 }), withSpring(1, { damping: 10 }));
     starSpin.value = withTiming(0, { duration: 500, easing: Easing.out(Easing.back(2)) });
-    // 사라질 때는 다음 단계 화면이 바로 이어지므로 따로 퇴장 애니메이션을 두지 않는다.
-    backdrop.value = withDelay(STEP_CLEAR_DURATION - 200, withTiming(0, { duration: 200 }));
+    // 사라질 때는 부모가 STEP_CLEAR_DURATION 뒤에 이 컴포넌트를 빼므로 투명해지는 애니메이션을 두지 않는다.
+    // (기기의 '동작 줄이기'가 켜져 있으면 애니메이션이 바로 마지막 값으로 가서, 마지막 값이 투명이면 아예 안 보인다.)
   }, [backdrop, pop, starSpin]);
 
   const backdropStyle = useAnimatedStyle(() => ({ opacity: backdrop.value }));
