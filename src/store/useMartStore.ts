@@ -1,9 +1,11 @@
 import { create } from 'zustand';
+import { beginLearningTask, completeLearningTask } from './useLearningStore';
 import { MART_CORNER_ORDER, MART_STAGE_STEPS } from '@/enums';
 import type { MartCornerId, MartStageStep, MartWordStatus } from '@/enums';
 import { getWordCorner, isCornerCompleted, MART_UNLOCK_ALL } from '@/data/martWords';
 
 interface MartState {
+  taskId: string | null;
   cornerStatus: Record<MartCornerId, MartWordStatus>;
   completedWords: ReadonlySet<string>;
   activeWord: string | null;
@@ -24,9 +26,10 @@ export const useMartStore = create<MartState>((set, get) => ({
   cornerStatus: INITIAL_CORNER_STATUS,
   completedWords: new Set(),
   activeWord: null,
+  taskId: null,
   stageStep: 'meetWord',
 
-  startStage: (word) => set({ activeWord: word, stageStep: 'meetWord' }),
+  startStage: (word) => set({ activeWord: word, stageStep: 'meetWord', taskId: beginLearningTask('mart', word, `마트 ${word}`) }),
 
   advanceStep: () => {
     const { stageStep } = get();
@@ -48,6 +51,7 @@ export const useMartStore = create<MartState>((set, get) => ({
     const { activeWord, completedWords, cornerStatus } = get();
     if (!activeWord) return;
 
+    completeLearningTask(get().taskId);
     const nextCompleted = new Set(completedWords);
     nextCompleted.add(activeWord);
 

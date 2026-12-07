@@ -1,3 +1,4 @@
+import { LearningStorageBoundary } from '@/components/LearningStorageBoundary';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
@@ -18,7 +19,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <Stack screenOptions={{ headerShown: false, orientation: 'landscape' }} />
+        <LearningStorageBoundary><Stack screenOptions={{ headerShown: false, orientation: 'landscape' }} /></LearningStorageBoundary>
         <StageBubbles />
         <StatusBar style="light" />
       </SafeAreaProvider>

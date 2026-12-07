@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useRepairmanStore } from '@/store/useRepairmanStore';
 
 import { useStageRouter } from '@/hooks/useStageRouter';
 
@@ -11,7 +12,7 @@ export function RepairmanScene({ game }: GameSceneProps) {
   const { back } = useStageRouter();
 
   if (stageId === null) {
-    return <StageMap accent={game.accent} onStart={setStageId} onExit={back} />;
+    return <StageMap accent={game.accent} onStart={id => { useRepairmanStore.getState().openStage(id); setStageId(id); }} onExit={back} />;
   }
 
   return <PlayScreen stageId={stageId} onExit={() => setStageId(null)} />;

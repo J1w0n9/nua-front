@@ -1,3 +1,5 @@
+import { useMartStore } from '@/store/useMartStore';
+import { logLearningCheck } from '@/store/useLearningStore';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
@@ -22,6 +24,8 @@ export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizP
   const [wrongOptions, setWrongOptions] = useState<ReadonlySet<string>>(() => new Set());
 
   function handleSelect(option: string) {
+    if (solved || wrongOptions.has(option)) return;
+    logLearningCheck(useMartStore.getState().taskId, { skill: `그림과 단어 연결: ${word}`, correct: option === word, key: option === word ? `${word}-StageMeaningQuiz-correct` : undefined });
     if (option === word) {
       setSolved(true);
       onCorrect();

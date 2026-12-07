@@ -1,5 +1,8 @@
+import { useLearningStore, logLearningAction } from '@/store/useLearningStore';
+import { balance } from '@/learning/model';
+import { trackAquarium } from '@/learning/aquarium';
 import { GameText as Text } from '@/components/GameText';
-import { useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AccessibilityInfo, AppState, Image, Modal, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -33,7 +36,18 @@ export function FruitStoreScene(_props: GameSceneProps) {
   const endingPreview = __DEV__ && params.ending === '1';
   const preview = endingPreview || Number.isInteger(requested) && requested >= 1 && requested <= SCREENS.length;
   const [previewIndex, setPreviewIndex] = useState(preview ? requested - 1 : 0);
-  const [state, dispatch] = useReducer(gameReducer, undefined, () => { const saved = useAquariumStore.getState(); return createInitialState(saved.totalServed, saved.previousOrders); });
+  const [state, rawDispatch] = useReducer(gameReducer, undefined, () => { const saved = useAquariumStore.getState(); return createInitialState(saved.totalServed, saved.previousOrders); });
+  const stateRef = useRef(state);
+  const taskRef = useRef<string | null>(null);
+  const wallet = useLearningStore(saved => balance(saved.data, 'fruitstore'));
+  const dispatch = useCallback((action: Action) => {
+    if (preview) return;
+    const previous = stateRef.current;
+    const next = gameReducer(previous, action);
+    taskRef.current = trackAquarium(previous, next, action, taskRef.current);
+    stateRef.current = next;
+    rawDispatch(action);
+  }, [preview]);
   useEffect(() => { if (!preview) useAquariumStore.getState().remember(state.totalServed, completedOrdersFor(state)); }, [state.totalServed, state.previousOrders, state.screen, preview]);
   const [orderOpen, setOrderOpen] = useState(false);
   const { width, height } = useWindowDimensions();
@@ -53,14 +67,14 @@ export function FruitStoreScene(_props: GameSceneProps) {
     const delay = transitionDelay(state.screen);
     if (delay === null) return;
     return scheduleSceneTransition(delay, () => dispatch({ type: 'advance', fromScreen: state.screen }), undefined, transitionActivity);
-  }, [state.screen, preview, orderOpen]);
+  }, [state.screen, preview, orderOpen, dispatch]);
   useEffect(() => {
     if (!preview && isShelf(state.screen)) AccessibilityInfo.announceForAccessibility(`봉지: ${describeItems(state.selected)}. 주문: ${describeCounts(orderFor(state))}.`);
   }, [state.selected.length, state.screen, preview]);
 
   const previewOrder = orderFor({ ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex });
   const previewItems = previewIndex < 8 ? [] : orderItems({ ...previewOrder, shell: previewOrder.shell + ([10, 15, 16].includes(previewIndex) ? 1 : [8, 19, 20].includes(previewIndex) ? -1 : 0) });
-  const shown = preview ? { ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex, selected: previewItems, completed: previewIndex >= 24 ? CUSTOMER_COUNT : 0, coins: previewIndex >= 24 ? CUSTOMER_COUNT * REWARD : 0 } : state;
+  const shown = preview ? { ...state, kinds: [...DEFAULT_KINDS], screen: previewIndex, selected: previewItems, completed: previewIndex >= 24 ? CUSTOMER_COUNT : 0, coins: previewIndex >= 24 ? CUSTOMER_COUNT * REWARD : 0 } : { ...state, coins: wallet };
   const send = (action: Action) => {
     if (preview) return;
     dispatch(action);
@@ -82,7 +96,7 @@ export function FruitStoreScene(_props: GameSceneProps) {
       {wide && <Image testID="shellstore-web-background" source={require('../../assets/design/bg/ocean.png')} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />}
       <View testID={wide ? 'shellstore-wide' : 'shellstore-portrait'} style={stageSize} aria-hidden={orderOpen} accessibilityElementsHidden={orderOpen} importantForAccessibility={orderOpen ? 'no-hide-descendants' : 'auto'}>
         <View pointerEvents={preview ? 'none' : 'auto'} style={[styles.stage, stageTransform]}>
-          <Board state={shown} scale={scale} preview={preview} dispatch={send} onExit={back} onOrder={() => { if (!preview) setOrderOpen(true); }} />
+          <Board state={shown} scale={scale} preview={preview} dispatch={send} onExit={back} onOrder={() => { if (!preview) { logLearningAction(taskRef.current, 'help'); setOrderOpen(true); } }} />
         </View>
       </View>
       <Modal visible={orderOpen && !preview} transparent animationType="none" supportedOrientations={['portrait', 'portrait-upside-down', 'landscape-left', 'landscape-right']} onRequestClose={() => setOrderOpen(false)}>
@@ -90,7 +104,7 @@ export function FruitStoreScene(_props: GameSceneProps) {
           {wide && <Image source={require('../../assets/design/bg/ocean.png')} resizeMode="cover" style={[StyleSheet.absoluteFill, { width, height }]} />}
           <View style={stageSize}>
             <View style={[styles.stage, stageTransform]}>
-              <Board review state={orderReviewState(state)} scale={scale} preview={false} dispatch={() => setOrderOpen(false)} onExit={() => setOrderOpen(false)} onOrder={() => {}} />
+              <Board review state={orderReviewState({ ...state, coins: wallet })} scale={scale} preview={false} dispatch={() => setOrderOpen(false)} onExit={() => setOrderOpen(false)} onOrder={() => {}} />
             </View>
           </View>
         </View>

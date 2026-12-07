@@ -1,3 +1,5 @@
+import { useMartStore } from '@/store/useMartStore';
+import { logLearningCheck, logLearningAction } from '@/store/useLearningStore';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useMartWordSound } from '@/hooks/useMartWordSound';
@@ -26,6 +28,8 @@ export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps
   }, [word]);
 
   function handleSelect(option: string) {
+    if (solved || wrongOptions.has(option)) return;
+    logLearningCheck(useMartStore.getState().taskId, { skill: `소리와 단어 연결: ${word}`, correct: option === word, key: option === word ? `${word}-StageSoundQuiz-correct` : undefined });
     if (option === word) {
       setSolved(true);
       onCorrect();
@@ -41,7 +45,7 @@ export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps
       </View>
       {/* 소리 버튼은 화면 위쪽 끝, 보기는 아래쪽 끝에 붙지 않도록 남는 공간을 고르게 나눈다. */}
       <View className="flex-1 items-center justify-evenly py-6">
-        <OceanSoundButton displaySize={120} onPress={playWordSound} />
+        <OceanSoundButton displaySize={120} onPress={() => { logLearningAction(useMartStore.getState().taskId, 'help'); playWordSound(); }} />
         <View className="w-[280px] gap-3">
           {options.map((option) => (
             <QuizOptionButton

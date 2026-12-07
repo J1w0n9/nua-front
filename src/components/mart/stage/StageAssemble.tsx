@@ -1,3 +1,5 @@
+import { useMartStore } from '@/store/useMartStore';
+import { logLearningCheck, logLearningAction } from '@/store/useLearningStore';
 import { useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { MartJamoSlot, MartSyllableSlots } from '@/data/martWords';
@@ -121,6 +123,7 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
     if (!isComplete) return;
 
     const allCorrect = blankSlots.every((slot) => nextFilled[slotKey(slot)] === slot.jamo);
+    logLearningCheck(useMartStore.getState().taskId, { skill: `자음과 모음 조립: ${word}`, correct: allCorrect, ...(allCorrect ? { key: 'assemble-correct' } : {}) });
     if (allCorrect) {
       onCorrect();
       return;
@@ -129,6 +132,7 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
   }
 
   function handleRetry() {
+    logLearningAction(useMartStore.getState().taskId, 'retry');
     const correctedFilled: Record<string, string> = {};
     const returnedTiles: string[] = [];
     blankSlots.forEach((slot) => {

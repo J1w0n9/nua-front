@@ -73,7 +73,7 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
   const reset = useRepairmanStore((state) => state.reset);
 
   useEffect(() => {
-    if (storedStage !== stageId) {
+    if (storedStage !== stageId || !useRepairmanStore.getState().taskId) {
       openStage(stageId);
     }
   }, [stageId, storedStage, openStage]);

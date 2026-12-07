@@ -1,3 +1,4 @@
+import { WalletBadge } from '@/components/WalletBadge';
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
@@ -13,7 +14,7 @@ export function WorkshopHeader({ title, scale, onExit, onReset }: { title: strin
   return <View style={{ height: 114 * scale, paddingHorizontal: 28 * scale, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 * scale }}>
     {button('나가기', '‹', onExit, '뒤로')}
     <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}><Wrench size={58 * scale} /><View style={{ backgroundColor: '#FFF7DA', borderRadius: 40, borderWidth: 4 * scale, borderColor: '#B9F5FF', paddingHorizontal: 28 * scale, paddingVertical: 10 * scale, flexShrink: 1, boxShadow: `0 ${7 * scale}px 0 #008BE7` }}><Text numberOfLines={1} style={{ fontFamily: FONT, color: '#123B83', fontSize: 30 * scale }}>{title}</Text></View><Wrench size={58 * scale} /></View>
-    {button('다시', '↻', onReset, '다시')}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><WalletBadge game="repairman" size={Math.max(14, 19 * scale)} />{button('다시', '↻', onReset, '다시')}</View>
   </View>;
 }
 
