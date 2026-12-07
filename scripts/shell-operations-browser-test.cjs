@@ -12,10 +12,7 @@ async function run(browser, mobile) {
     const order = await readOrder();
     const last = history.at(-1);
     if (last) { assert.notDeepEqual(order, last); for (const kind of Object.keys(order)) if(last[kind]) assert.notEqual(order[kind], last[kind]); }
-    if (served < 3) assert.equal(Object.keys(order).length, 1);
-    if (served === 3 || served === 4) assert.equal(Object.keys(order).length, 1);
-    if (served === 4) assert.notDeepEqual(Object.keys(order), Object.keys(last));
-    if (served === 5) assert.equal(Object.keys(order).length, 2);
+    assert.equal(Object.keys(order).length, Math.min(5,1+Math.floor(served/3)));
     history.push(order);
     assert.equal(await page.locator('[data-testid^="aquarium-compartment-"]').count(), 6);
     if (served === 0) await page.screenshot({ path: `/private/tmp/nua-random-stock-${mobile ? 'mobile' : 'web'}.png` });
@@ -38,7 +35,7 @@ async function run(browser, mobile) {
       assert(plan, `solvable ${kind} x${quantity}`);
       let first = true;
       for (const index of plan.indices) {
-        await drag(button(labels[index]), spot(first ? 0 : 1));
+        await drag(page.getByRole('group',{name:labels[index],exact:true}), spot(first ? 0 : 1));
         if (!first) { await drag(floor(1), spot(0), true); merges++; }
         first = false;
       }

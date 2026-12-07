@@ -6,6 +6,7 @@ test('one to six items are aligned, distinct and countable inside every compartm
  for (const [width,height] of [[146,74],[211.7,107.3]]) for(let n=1;n<=6;n++) {
   const p=countablePack(n,width,height);
   assert.equal(p.length,n);
+  assert.equal(p[0].size,countablePack(6,width,height)[0].size);
   for(const a of p) {
    assert(a.x>=0&&a.y>=0&&a.x+a.size<=width&&a.y+a.size<=height);
    assert(a.size>=33,'keep small items legible');

@@ -1,4 +1,4 @@
-import { describeCounts, orderFor, isSuccess, type State, type Action } from '../games/fruitstore/game';
+import { availablePack, describeCounts, orderFor, isSuccess, type State, type Action } from '../games/fruitstore/game';
 import { beginLearningTask, logLearningAction, logLearningCheck, completeLearningTask } from '../store/useLearningStore';
 
 // Observe accepted reducer transitions; rejected drops and duplicate callbacks earn nothing.
@@ -16,7 +16,12 @@ export function trackAquarium(previous: State, next: State, action: Action, task
     if (!isSuccess(next.screen)) logLearningAction(taskId, 'retry');
   }
   if (next.totalServed > previous.totalServed) completeLearningTask(taskId);
-  if (action.type === 'move-floor' && previous.floor[action.to]?.length || action.type === 'stage-pack' && previous.floor[action.slot]?.length) logLearningAction(taskId, 'merge');
-  if (action.type === 'split-floor' || action.type === 'move-item' && previous.floor[action.from]?.length > 1) logLearningAction(taskId, 'split');
+  const mergeSlot = action.type === 'move-floor' || action.type === 'move-item' || action.type === 'stock-item'
+    ? action.to : action.type === 'stage-pack' || action.type === 'unbasket' ? action.slot : null;
+  if (typeof mergeSlot === 'number' && previous.floor[mergeSlot]?.length) logLearningAction(taskId, 'merge');
+  const split = action.type === 'split-floor'
+    || action.type === 'move-item' && previous.floor[action.from]?.length > 1
+    || action.type === 'stock-item' && availablePack(previous, action.pack).length > 1;
+  if (split) logLearningAction(taskId, 'split');
   return taskId;
 }

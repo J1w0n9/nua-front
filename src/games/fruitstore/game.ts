@@ -70,12 +70,10 @@ export const customerIndexFor = (state: Pick<State, 'screen' | 'completed'>) => 
 type OrderState = Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds' | 'totalServed' | 'stockSeed' | 'previousOrders'>>;
 /** Rewards have already incremented totalServed, but must keep the solved puzzle. */
 export const servedForOrder = (state: OrderState) => Math.max(0, (state.totalServed ?? state.completed) - (state.screen >= 23 ? 1 : 0));
-/** Quantity range and requested-kind count grow with completed three-guest stages. */
+/** Quantity range grows with stages; every kind chosen by the child is ordered. */
 export function orderDifficulty(state: OrderState) {
   const stage = Math.min(AQUARIUM_STAGE_COUNT, Math.floor(servedForOrder(state) / CUSTOMER_COUNT) + 1);
-  const guest = customerIndexFor(state);
-  const profiles = [[1, 1, 1], [1, 1, 2], [1, 2, 3], [2, 2, 3], [2, 3, 3]];
-  return { stage, min: stage <= 2 ? 2 : stage <= 4 ? 3 : 4, max: stage === 1 ? 4 : stage <= 3 ? 5 : 6, kinds: profiles[Math.min(stage, profiles.length) - 1][guest] };
+  return { stage, min: stage <= 2 ? 2 : stage <= 4 ? 3 : 4, max: stage === 1 ? 4 : stage <= 3 ? 5 : 6, kinds: (state.kinds ?? DEFAULT_KINDS).length };
 }
 
 function plannedOrder(state: OrderState): { counts: Counts; focus: ItemKind } {
@@ -97,10 +95,7 @@ function plannedOrder(state: OrderState): { counts: Counts; focus: ItemKind } {
     const j = Math.floor(next() * (i + 1));
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
   }
-  // Prefer kinds not requested by the preceding guest, whenever the child has
-  // selected alternatives. Equal priorities retain the seeded shuffled order.
-  candidates.sort((a, b) => Number((last?.[a] ?? 0) > 0) - Number((last?.[b] ?? 0) > 0));
-  const requested = candidates.slice(0, difficulty.kinds);
+  const requested = candidates;
   const focus = requested[0] ?? 'shell';
   for (const kind of requested) {
     // Only the focus can request six: it owns at least two stock slots. Other
@@ -131,6 +126,8 @@ export type Action =
   | { type: 'start'; seed?: number }
   | { type: 'advance'; fromScreen: number }
   | { type: 'stage-pack'; pack: number; slot: number }
+  | { type: 'basket-pack'; pack: number }
+  | { type: 'stock-item'; pack: number; id: number; to: number | 'basket' }
   | { type: 'move-floor'; from: number; to: number }
   | { type: 'basket-floor'; slot: number }
   | { type: 'split-floor'; slot: number }
@@ -168,12 +165,14 @@ export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' |
     return values;
   };
   const bundles: { kind: ItemKind; size: number }[] = [];
-  for (const kind of state.kinds) {
+  // Spread six compartments evenly. The focus gets an extra slot when needed
+  // so a six-item order can always be built from non-matching bundles.
+  const balancedKinds = [challenge.kind, ...shuffle(state.kinds.filter(kind => kind !== challenge.kind))];
+  for (const [position, kind] of balancedKinds.entries()) {
     const target = order[kind];
-    const slots = kind === challenge.kind ? 7 - state.kinds.length : 1;
+    const slots = Math.floor(6 / state.kinds.length) + (position < 6 % state.kinds.length ? 1 : 0);
     const allowed = [1, 2, 3, 4, 5, 6].filter(size => size !== target);
-    // Requested kinds with one slot need a larger bundle. Unrequested selected
-    // kinds keep random stock as sorting distractors (their target is zero).
+    // A requested kind with one compartment needs a larger bundle to split.
     const options = shuffle(slots === 1 ? allowed.filter(size => size > target) : allowed);
     const sizes = Array.from({ length: slots }, (_, i) => options[i % options.length]);
     // Multi-slot orders can merge or split. Keep enough stock even if a shuffle
@@ -196,22 +195,13 @@ export const availablePack = (state: State, pack: number) => {
   return packShells(pack).filter(id => !occupied.has(id));
 };
 const validSlot = (slot: number) => Number.isInteger(slot) && slot >= 0 && slot < 6;
-export const canStack = (destination: readonly number[], source: readonly number[]) =>
-  source.length > 0 && (destination.length === 0 || itemKind(destination[0]) === itemKind(source[0]));
+export const canStack = (_destination: readonly number[], source: readonly number[]) => source.length > 0;
 
-/** Plan the entire unpacking first: never lose a partial basket when space runs out. */
+/** A bag stays one mixed bundle when placed back on the work area. */
 export function unpackBasket(state: State, slot: number): number[][] | null {
   if (!validSlot(slot) || state.selected.length === 0) return null;
-  const groups = ITEM_KINDS.map(kind => state.selected.filter(id => itemKind(id) === kind)).filter(group => group.length);
-  const first = groups.findIndex(group => canStack(state.floor[slot], group));
-  if (first < 0) return null;
   const floor = state.floor.map(group => [...group]);
-  floor[slot].push(...groups.splice(first, 1)[0]);
-  for (const group of groups) {
-    const empty = floor.findIndex(items => items.length === 0);
-    if (empty < 0) return null;
-    floor[empty] = group;
-  }
+  floor[slot].push(...state.selected);
   return floor;
 }
 export const isShelf = (screen: number) => [7, 8, 9, 10, 16, 17, 20, 21].includes(screen);
@@ -235,6 +225,18 @@ export function gameReducer(state: State, action: Action): State {
   }
   if (action.type === 'start') return state.screen === ITEM_SELECTION && state.kinds.length > 0 && state.kinds.every(kind => unlockedKinds(state.totalServed).includes(kind)) ? { ...state, screen: SELECTION_CLOSE, stockSeed: (action.seed ?? state.stockSeed) >>> 0 } : state;
   if (action.type === 'restart') return createInitialState(state.totalServed, completedOrdersFor(state));
+  if (action.type === 'basket-pack' || action.type === 'stock-item') {
+    if (!isShelf(state.screen)) return state;
+    const available = availablePack(state, action.pack);
+    const added = action.type === 'stock-item' ? available.filter(id => id === action.id) : available;
+    if (!added.length) return state;
+    if (action.type === 'stock-item' && typeof action.to === 'number') {
+      if (!validSlot(action.to)) return state;
+      return { ...state, floor: state.floor.map((group, slot) => slot === action.to ? [...group, ...added] : group) };
+    }
+    const selected = [...state.selected, ...added];
+    return { ...state, selected, screen: shelfScreen(selected, state.correction, target) };
+  }
   if (action.type === 'stage-pack') {
     if (!isShelf(state.screen)) return state;
     const slot = action.slot;
