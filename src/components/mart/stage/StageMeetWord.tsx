@@ -60,7 +60,7 @@ export function StageMeetWord({ word, onNext }: StageMeetWordProps) {
             justifyContent: 'center',
           }}
         >
-          <MartImagePlaceholder imageSrc={getMartWordImage(word)} className="w-[300px] h-[230px] rounded-2xl" />
+          <MartImagePlaceholder imageSrc={getMartWordImage(word)} width={300} height={230} borderRadius={16} />
         </View>
         <View className="flex-row flex-wrap justify-center gap-4">
           {syllables.map((syllable, index) => (
