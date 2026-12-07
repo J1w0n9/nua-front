@@ -1,3 +1,4 @@
+import { WalletBadge } from '@/components/WalletBadge';
 import { Image, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -31,6 +32,7 @@ export default function SelectorScreen() {
         </View>
       </SafeAreaView>
 
+      {introFinished && <View style={{ position: 'absolute', right: 16, top: 16 }}><WalletBadge onPress={() => go('/reports')} /></View>}
       <View pointerEvents="none" style={{ position: 'absolute', left: 20 * scale, top: 16 * scale }}>
         <Image source={require('../assets/shellstore/logo.png')} accessibilityLabel="nua" resizeMode="contain" style={{ width: 270 * scale, height: 115 * scale }} />
       </View>
