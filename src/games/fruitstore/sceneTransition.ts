@@ -14,28 +14,63 @@ const clock: TransitionClock = {
   cancelFrame: id => cancelAnimationFrame(id),
 };
 
-/** Recover a missed timeout on the next frame, without advancing twice. */
-export function scheduleSceneTransition(delay: number, advance: () => void, time: TransitionClock = clock) {
-  const deadline = time.now() + delay;
+type TransitionActivity = {
+  isActive: () => boolean;
+  subscribe: (changed: () => void) => () => void;
+};
+
+const alwaysActive: TransitionActivity = { isActive: () => true, subscribe: () => () => {} };
+
+/** Reconcile host activity on frames as well as events: a missed resume must not strand the scene. */
+export function scheduleSceneTransition(delay: number, advance: () => void, time: TransitionClock = clock, activity: TransitionActivity = alwaysActive) {
+  let deadline: number | undefined;
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let frame: number | undefined;
-  const cancel = () => {
-    stopped = true;
+  let generation = 0;
+  let unsubscribe: (() => void) | undefined;
+  const clearTimer = () => {
+    generation++;
     if (timer !== undefined) time.clearTimeout(timer);
+    timer = undefined;
+  };
+  const cancel = () => {
+    if (stopped) return;
+    stopped = true;
+    clearTimer();
     if (frame !== undefined) time.cancelFrame(frame);
+    unsubscribe?.();
   };
   const finish = () => {
     if (stopped) return;
     cancel();
     advance();
   };
+  const reconcile = () => {
+    if (stopped) return;
+    if (!activity.isActive()) {
+      if (deadline !== undefined) clearTimer();
+      deadline = undefined;
+    } else if (deadline === undefined) {
+      // Preserve the existing full animation pause after returning to the app.
+      deadline = time.now() + delay;
+      const current = ++generation;
+      timer = time.timeout(() => {
+        if (stopped || current !== generation) return;
+        if (activity.isActive()) finish();
+        else reconcile();
+      }, delay);
+    }
+  };
   const checkFrame = () => {
     if (stopped) return;
-    if (time.now() >= deadline) finish();
+    reconcile();
+    if (deadline !== undefined && time.now() >= deadline) finish();
     else frame = time.frame(checkFrame);
   };
-  timer = time.timeout(finish, delay);
+  // Subscribe before reading the snapshot to close the mount/subscription gap.
+  unsubscribe = activity.subscribe(reconcile);
+  reconcile();
   frame = time.frame(checkFrame);
   return cancel;
 }

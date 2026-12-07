@@ -18,6 +18,14 @@ import { scheduleSceneTransition } from './sceneTransition';
 import { ENDING_SCREEN } from './game';
 import { AquariumEnding } from './AquariumEnding';
 
+const transitionActivity = {
+  isActive: () => AppState.currentState === 'active',
+  subscribe: (changed: () => void) => {
+    const listener = AppState.addEventListener('change', changed);
+    return () => listener.remove();
+  },
+};
+
 export function FruitStoreScene(_props: GameSceneProps) {
   const { back, go } = useStageRouter();
   const params = useLocalSearchParams<{ screen?: string; ending?: string }>();
@@ -28,7 +36,6 @@ export function FruitStoreScene(_props: GameSceneProps) {
   const [state, dispatch] = useReducer(gameReducer, undefined, () => { const saved = useAquariumStore.getState(); return createInitialState(saved.totalServed, saved.previousOrders); });
   useEffect(() => { if (!preview) useAquariumStore.getState().remember(state.totalServed, completedOrdersFor(state)); }, [state.totalServed, state.previousOrders, state.screen, preview]);
   const [orderOpen, setOrderOpen] = useState(false);
-  const [active, setActive] = useState(AppState.currentState === 'active');
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const availableWidth = width - insets.left - insets.right;
@@ -42,15 +49,11 @@ export function FruitStoreScene(_props: GameSceneProps) {
   const { scale } = geometry;
   useEffect(() => { if (preview) setPreviewIndex(requested - 1); }, [requested, preview]);
   useEffect(() => {
-    const listener = AppState.addEventListener('change', value => setActive(value === 'active'));
-    return () => listener.remove();
-  }, []);
-  useEffect(() => {
-    if (preview || !active || orderOpen) return;
+    if (preview || orderOpen) return;
     const delay = transitionDelay(state.screen);
     if (delay === null) return;
-    return scheduleSceneTransition(delay, () => dispatch({ type: 'advance', fromScreen: state.screen }));
-  }, [state.screen, preview, active, orderOpen]);
+    return scheduleSceneTransition(delay, () => dispatch({ type: 'advance', fromScreen: state.screen }), undefined, transitionActivity);
+  }, [state.screen, preview, orderOpen]);
   useEffect(() => {
     if (!preview && isShelf(state.screen)) AccessibilityInfo.announceForAccessibility(`봉지: ${describeItems(state.selected)}. 주문: ${describeCounts(orderFor(state))}.`);
   }, [state.selected.length, state.screen, preview]);
