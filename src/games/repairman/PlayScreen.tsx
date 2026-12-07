@@ -139,6 +139,9 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
   const placedRef = useRef(placed);
   const turnsRef = useRef(turns);
   const flippedRef = useRef(flipped);
+  // pick 판정은 이 JS 미러로만 한다. hits shared value 는 렌더용이고, 매 프레임 갈아끼우는
+  // 도중에 읽으면 길이가 모자란 배열이 잡혀 pick 이 조각을 놓친다.
+  const geometryRef = useRef<number[]>([]);
 
   placedRef.current = placed;
   turnsRef.current = turns;
@@ -171,31 +174,49 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
     [pieces, placed]
   );
 
-  useEffect(() => {
-    const next: number[] = [];
+  const buildGeometry = useCallback(
+    (centers?: (index: number) => { x: number; y: number }) => {
+      const next: number[] = [];
 
-    for (const piece of pieces) {
-      next.push(
-        piece.start.x + piece.width / 2,
-        piece.start.y + piece.height / 2,
-        (turns[piece.id] ?? 0) * 90,
-        flipped[piece.id] ? -1 : 1
-      );
+      pieces.forEach((piece, index) => {
+        const center = centers
+          ? centers(index)
+          : { x: piece.start.x + piece.width / 2, y: piece.start.y + piece.height / 2 };
+
+        next.push(
+          center.x,
+          center.y,
+          (turnsRef.current[piece.id] ?? 0) * 90,
+          flippedRef.current[piece.id] ? -1 : 1
+        );
+      });
+
+      return next;
+    },
+    [pieces]
+  );
+
+  const readGeometry = useCallback(() => {
+    if (geometryRef.current.length !== pieces.length * 4) {
+      geometryRef.current = buildGeometry();
     }
 
-    hits.value = next;
-  }, [pieces, hits]);
+    return geometryRef.current;
+  }, [buildGeometry, pieces.length]);
 
   useEffect(() => {
-    const next = hits.value.slice();
+    const next = buildGeometry();
 
-    pieces.forEach((piece, index) => {
-      next[index * 4 + 2] = (turns[piece.id] ?? 0) * 90;
-      next[index * 4 + 3] = flipped[piece.id] ? -1 : 1;
-    });
-
+    geometryRef.current = next;
     hits.value = next;
-  }, [turns, flipped, pieces, hits]);
+  }, [buildGeometry, hits]);
+
+  useEffect(() => {
+    const next = buildGeometry();
+
+    geometryRef.current = next;
+    hits.value = next;
+  }, [turns, flipped, buildGeometry, hits]);
 
   useEffect(() => {
     const world = createWorld(pieces, size, flippedRef.current, puzzle.pedestal);
@@ -264,21 +285,35 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
         }
       });
 
-      const next = hits.value.slice();
+      const next: number[] = new Array(pieces.length * 4);
 
       pieces.forEach((piece, index) => {
         if (placedRef.current[piece.id]) {
           next[index * 4] = piece.slot.x + piece.width / 2;
           next[index * 4 + 1] = piece.slot.y + piece.height / 2;
-          return;
+        } else {
+          const center = visualCenter(world, piece.id);
+          next[index * 4] = center.x;
+          next[index * 4 + 1] = center.y;
         }
 
-        const center = visualCenter(world, piece.id);
-        next[index * 4] = center.x;
-        next[index * 4 + 1] = center.y;
+        next[index * 4 + 2] = (turnsRef.current[piece.id] ?? 0) * 90;
+        next[index * 4 + 3] = flippedRef.current[piece.id] ? -1 : 1;
       });
 
-      hits.value = next;
+      const previous = geometryRef.current;
+      let changed = previous.length !== next.length;
+
+      for (let i = 0; !changed && i < next.length; i += 1) {
+        if (previous[i] === undefined || Math.abs(previous[i] - next[i]) > 0.01) {
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        geometryRef.current = next;
+        hits.value = next;
+      }
       frame = requestAnimationFrame(loop);
     };
 
@@ -358,7 +393,7 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
   // TEMP: pick 을 JS 스레드(권위 있는 hits)에서 수행하고, UI 스레드 판정과 나란히 기록한다.
   const probeGrab = useCallback(
     (x: number, y: number) => {
-      const values = hits.value;
+      const values = readGeometry();
       const index = pickPiece(values, shapes, sizes, x, y);
 
       probeHit('jPick', index);
@@ -382,12 +417,12 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
       touchX.value = startX;
       touchY.value = startY;
     },
-    [activeIndex, grabDX, grabDY, hits, placedFlags, shapes, size.height, size.width, sizes, touchX, touchY]
+    [activeIndex, grabDX, grabDY, placedFlags, readGeometry, shapes, size.height, size.width, sizes, touchX, touchY]
   );
 
   const probeTapAt = useCallback(
     (x: number, y: number) => {
-      const index = pickPiece(hits.value, shapes, sizes, x, y);
+      const index = pickPiece(readGeometry(), shapes, sizes, x, y);
 
       probeHit('jtap', index);
 
@@ -395,18 +430,18 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
         handleTapIndex(index);
       }
     },
-    [handleTapIndex, hits, shapes, sizes]
+    [handleTapIndex, readGeometry, shapes, sizes]
   );
 
   const probeHoldAt = useCallback(
     (x: number, y: number) => {
-      const index = pickPiece(hits.value, shapes, sizes, x, y);
+      const index = pickPiece(readGeometry(), shapes, sizes, x, y);
 
       if (index >= 0) {
         handleHoldIndex(index);
       }
     },
-    [handleHoldIndex, hits, shapes, sizes]
+    [handleHoldIndex, readGeometry, shapes, sizes]
   );
 
   const pan = Gesture.Pan()
