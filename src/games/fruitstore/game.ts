@@ -29,6 +29,9 @@ export const packShells = (pack: number): number[] => {
   return Array.from({ length: SHELL_PACKS[pack] }, (_, i) => start + i);
 };
 export const CUSTOMER_COUNT = 3;
+export const AQUARIUM_STAGE_COUNT = 5;
+export const AQUARIUM_CUSTOMER_GOAL = AQUARIUM_STAGE_COUNT * CUSTOMER_COUNT;
+export const ENDING_SCREEN = 26;
 export const ORDER_INVITE = -3;
 export const ITEM_SELECTION = -1;
 export const SELECTION_CLOSE = -2;
@@ -58,9 +61,9 @@ type OrderState = Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kin
 export const servedForOrder = (state: OrderState) => Math.max(0, (state.totalServed ?? state.completed) - (state.screen >= 23 ? 1 : 0));
 /** Quantity range and requested-kind count grow with completed three-guest stages. */
 export function orderDifficulty(state: OrderState) {
-  const stage = Math.floor(servedForOrder(state) / CUSTOMER_COUNT) + 1;
+  const stage = Math.min(AQUARIUM_STAGE_COUNT, Math.floor(servedForOrder(state) / CUSTOMER_COUNT) + 1);
   const guest = customerIndexFor(state);
-  const profiles = [[1, 1, 1], [1, 1, 2], [1, 2, 3], [2, 2, 3], [2, 3, 3], [3, 3, 3]];
+  const profiles = [[1, 1, 1], [1, 1, 2], [1, 2, 3], [2, 2, 3], [2, 3, 3]];
   return { stage, min: stage <= 2 ? 2 : stage <= 4 ? 3 : 4, max: stage === 1 ? 4 : stage <= 3 ? 5 : 6, kinds: profiles[Math.min(stage, profiles.length) - 1][guest] };
 }
 
@@ -107,7 +110,7 @@ export function challengeFor(state: OrderState): { kind: ItemKind; target: numbe
 }
 export const orderFor = (state: OrderState): Counts => plannedOrder(state).counts;
 /** Append a completed order only for the next guest; keep reward/review stable. */
-export const completedOrdersFor = (state: State): Counts[] => state.screen >= 23
+export const completedOrdersFor = (state: State): Counts[] => state.screen === 23 || state.screen === 24
   ? [...(state.previousOrders ?? []), orderFor(state)].slice(-2) : state.previousOrders ?? [];
 export const orderSize = (state: OrderState) => orderItems(orderFor(state)).length;
 export const orderReviewState = (state: State): State => ({ ...state, screen: 4, completed: customerIndexFor(state), totalServed: servedForOrder(state) });
@@ -126,13 +129,14 @@ export type Action =
   | { type: 'deliver' }
   | { type: 'counter' }
   | { type: 'shelf' }
+  | { type: 'replay' }
   | { type: 'restart' };
 
 export const emptyFloor = (): number[][] => Array.from({ length: 6 }, () => []);
 export function createInitialState(totalServed = 0, previousOrders: Counts[] = []): State {
   const saved = Number.isSafeInteger(totalServed) && totalServed >= 0 ? totalServed : 0;
   const completed = saved % CUSTOMER_COUNT;
-  return { screen: 0, stockSeed: 0, previousOrders: previousOrders.slice(-2).map(order => ({ ...order })), kinds: [], selected: [], floor: emptyFloor(), completed, totalServed: saved, coins: completed * REWARD, correction: null };
+  return { screen: saved >= AQUARIUM_CUSTOMER_GOAL ? ENDING_SCREEN : 0, stockSeed: 0, previousOrders: previousOrders.slice(-2).map(order => ({ ...order })), kinds: [], selected: [], floor: emptyFloor(), completed, totalServed: saved, coins: completed * REWARD, correction: null };
 }
 export const initialState: State = createInitialState();
 /** Random order per visit/customer, stable while dragging or reviewing an order. */
@@ -211,6 +215,7 @@ function shelfScreen(items: number[], correction: Correction, target: Counts) {
 
 /** All rewards and quantities are driven by the game, never by presentation timers. */
 export function gameReducer(state: State, action: Action): State {
+  if (state.screen === ENDING_SCREEN) return action.type === 'replay' ? createInitialState() : state;
   const target = orderFor(state);
   if (action.type === 'toggle-kind') {
     if (state.screen !== ITEM_SELECTION || !unlockedKinds(state.totalServed).includes(action.kind)) return state;
@@ -286,7 +291,10 @@ export function gameReducer(state: State, action: Action): State {
     return { ...state, screen };
   }
   if (isSuccess(state.screen)) return { ...state, screen: 23, completed: state.completed + 1, totalServed: state.totalServed + 1, coins: state.coins + REWARD };
-  if (state.screen === 23) return state.completed === CUSTOMER_COUNT ? { ...state, screen: 24 } : { ...state, screen: 0, previousOrders: completedOrdersFor(state), kinds: [], selected: [], floor: emptyFloor(), correction: null };
+  if (state.screen === 23) {
+    if (state.totalServed >= AQUARIUM_CUSTOMER_GOAL) return { ...state, screen: ENDING_SCREEN, previousOrders: completedOrdersFor(state) };
+    return state.completed === CUSTOMER_COUNT ? { ...state, screen: 24 } : { ...state, screen: 0, previousOrders: completedOrdersFor(state), kinds: [], selected: [], floor: emptyFloor(), correction: null };
+  }
   if (state.screen === 24) return createInitialState(state.totalServed, completedOrdersFor(state));
   return state;
 }

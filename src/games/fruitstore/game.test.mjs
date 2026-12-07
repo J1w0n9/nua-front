@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { useAquariumStore } from '../../store/useAquariumStore.ts';
 import assert from 'node:assert/strict';
-import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, ORDER_INVITE, ITEM_SELECTION, SELECTION_CLOSE, ORDER_RETURN, customerIndexFor, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, orderReviewState, challengeFor, orderDifficulty, completedOrdersFor, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, CUSTOMER_ENTER_MS, BASKET_MOVE_MS } from './game.ts';
+import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, AQUARIUM_CUSTOMER_GOAL, ENDING_SCREEN, ORDER_INVITE, ITEM_SELECTION, SELECTION_CLOSE, ORDER_RETURN, customerIndexFor, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, orderReviewState, challengeFor, orderDifficulty, completedOrdersFor, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, CUSTOMER_ENTER_MS, BASKET_MOVE_MS } from './game.ts';
 import { BASKET, FLOOR, floorSlotAt, containsPoint } from './interaction.ts';
 const advance = s => reduce(s, { type: 'advance', fromScreen: s.screen });
 const arrive = s => Array.from({ length: 3 }).reduce(advance, s);
@@ -57,7 +57,7 @@ test('all 31 selections have only chosen kinds, varied bounded bundles and three
    assert.equal(reduce(s,{type:'advance',fromScreen:14}),s);s=advance(s);
    if(customer<CUSTOMER_COUNT-1){assert.equal(s.selected.length,0);assert.equal(s.floor.flat().length,0);s=begin(s,kinds);}
   }
-  assert.equal(s.screen,24);assert.equal(advance(s).screen,0);assert.deepEqual(reduce(s,{type:'restart'}),createInitialState(s.totalServed,completedOrdersFor(s)));
+  assert.equal(s.screen,ENDING_SCREEN);assert.equal(advance(s),s);assert.deepEqual(reduce(s,{type:'replay'}),createInitialState());
  }
 });
 test('only same-kind shelf and floor groups merge and rejected drops preserve stock',()=>{
@@ -169,7 +169,7 @@ test('every kind excludes the exact order and stays solvable across selections, 
 });
 
 test('order progression is retained on restart and retry',()=>{
- for(let total=0;total<21;total++){
+ for(let total=0;total<AQUARIUM_CUSTOMER_GOAL;total++){
   const s={...start(['shell']),completed:total%3,totalServed:total};
   assert.deepEqual(orderDifficulty(reduce(s,{type:'restart'})),orderDifficulty(s));
   const wrong=handOver(take(s,'shell',1));assert.equal(wrong.screen,19);
@@ -195,6 +195,7 @@ test('three successful customers unlock exactly one item, through all five kinds
    s=advance(s);
    if(customer<2){assert.equal(s.screen,0);assert.deepEqual(s.kinds,[]);}
   }
+  if(level===4){assert.equal(s.screen,ENDING_SCREEN);assert.equal(s.coins,9);break;}
   assert.equal(s.screen,24);assert.equal(s.coins,9);
   assert.equal(newlyUnlockedKind(s.totalServed),ITEM_KINDS[level+1]);
   s=advance(s);assert.equal(s.screen,0);assert.equal(s.completed,0);
@@ -269,7 +270,7 @@ test('first order shuffles every other bundle size instead of filling the tank w
 
 
 test('stage profiles grow, quantity seeds vary, and each guest uses only chosen kinds',()=>{
- const expected=[[2,4,[1,1,1]],[2,5,[1,1,2]],[3,5,[1,2,3]],[3,6,[2,2,3]],[4,6,[2,3,3]],[4,6,[3,3,3]]];
+ const expected=[[2,4,[1,1,1]],[2,5,[1,1,2]],[3,5,[1,2,3]],[3,6,[2,2,3]],[4,6,[2,3,3]]];
  for(let stage=0;stage<expected.length;stage++)for(let guest=0;guest<3;guest++){
   const quantities=new Set(),compositions=new Set();
   for(let seed=0;seed<100;seed++){
@@ -288,7 +289,7 @@ test('stage profiles grow, quantity seeds vary, and each guest uses only chosen 
 test('consecutive guests avoid repeated quantities and ascending runs even across stage summaries and home returns',()=>{
  for(let seed=0;seed<50;seed++){
   let s=createInitialState();const history=[];
-  for(let served=0;served<18;served++){
+  for(let served=0;served<AQUARIUM_CUSTOMER_GOAL;served++){
    const kinds=unlockedKinds(served).slice();
    s=begin(s,kinds);s={...s,stockSeed:seed*100+served};
    const order=orderFor(s),last=history.at(-1),previous=history.at(-2);
@@ -316,4 +317,23 @@ test('session store retains the last completed orders and rejects stale progress
  const next=begin(createInitialState(saved.totalServed,saved.previousOrders),['shell']);
  assert.notEqual(orderFor(next).shell,history[0].shell);
  useAquariumStore.setState({totalServed:0,previousOrders:[]});
+});
+
+
+test('the fifteenth successful delivery ends after its reward and keeps completed history',()=>{
+ let s=begin(createInitialState(14),ITEM_KINDS);
+ const order=orderFor(s);
+ const wrong=handOver(take(s,'shell',1));assert.equal(wrong.totalServed,14);assert.notEqual(wrong.screen,ENDING_SCREEN);
+ const reward=advance(handOver(exact(s)));
+ assert.equal(reward.screen,23);assert.equal(reward.totalServed,15);assert.deepEqual(orderFor(reward),order);
+ const end=advance(reward);assert.equal(end.screen,ENDING_SCREEN);
+ assert.deepEqual(end.previousOrders.at(-1),order);assert.deepEqual(completedOrdersFor(end),end.previousOrders);
+ assert.equal(transitionDelay(ENDING_SCREEN),null);assert.equal(advance(end),end);
+ assert.equal(reduce(end,{type:'restart'}),end);
+ assert.deepEqual(reduce(end,{type:'replay'}),createInitialState());
+ assert.equal(createInitialState(15,end.previousOrders).screen,ENDING_SCREEN);
+ assert.equal(createInitialState(21).screen,ENDING_SCREEN);
+ assert.equal(createInitialState(14).screen,0);
+ useAquariumStore.getState().remember(15,end.previousOrders);
+ useAquariumStore.getState().reset();assert.equal(useAquariumStore.getState().totalServed,0);assert.deepEqual(useAquariumStore.getState().previousOrders,[]);
 });
