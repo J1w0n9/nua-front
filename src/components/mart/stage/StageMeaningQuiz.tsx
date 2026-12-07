@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 import Svg, { Defs, RadialGradient, Stop, Circle } from 'react-native-svg';
 import { getMartWordImage } from '@/data/martWordImages';
 import { OceanProgressPill } from '../OceanDecor';
 import { MartImagePlaceholder } from '../MartImagePlaceholder';
-import { FONT } from '@/theme';
-import { StepRetryBubble } from './StepRetryBubble';
+import { QuizOptionButton } from './QuizOptionButton';
 
 interface StageMeaningQuizProps {
   word: string;
@@ -18,17 +17,17 @@ const STEP_INDEX = 1;
 const STEP_COUNT = 5;
 
 export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizProps) {
-  const [selected, setSelected] = useState<string | null>(null);
-  // 틀릴 때마다 1씩 올려 오답 말풍선을 새로 띄운다(0이면 아직 틀린 적 없음).
-  const [wrongCount, setWrongCount] = useState(0);
+  const [solved, setSolved] = useState(false);
+  // 이미 고른 틀린 보기들. 다시 누를 수 없게 비활성화한다.
+  const [wrongOptions, setWrongOptions] = useState<ReadonlySet<string>>(() => new Set());
 
   function handleSelect(option: string) {
-    setSelected(option);
     if (option === word) {
+      setSolved(true);
       onCorrect();
       return;
     }
-    setWrongCount((count) => count + 1);
+    setWrongOptions((current) => new Set(current).add(option));
   }
 
   return (
@@ -63,32 +62,16 @@ export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizP
           <MartImagePlaceholder imageSrc={getMartWordImage(word)} width={160} height={150} borderRadius={16} />
         </View>
         <View className="w-[280px] gap-3">
-          {options.map((option) => {
-            const isSelected = selected === option;
-            return (
-              <Pressable
-                key={option}
-                onPress={() => handleSelect(option)}
-                style={{
-                  height: 64,
-                  borderRadius: 32,
-                  paddingHorizontal: 20,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'white',
-                  borderWidth: 3,
-                  // 고른 보기는 정답이면 주황, 틀렸으면 빨강 테두리로 표시한다.
-                  borderColor: isSelected ? (option === word ? '#FF8A1F' : '#FF5C5C') : '#8FD0FF',
-                }}
-              >
-                <Text style={{ fontSize: 20, fontFamily: FONT, color: '#1B3A6B' }}>{option}</Text>
-              </Pressable>
-            );
-          })}
+          {options.map((option) => (
+            <QuizOptionButton
+              key={option}
+              label={option}
+              state={wrongOptions.has(option) ? 'wrong' : solved && option === word ? 'correct' : 'idle'}
+              onPress={() => handleSelect(option)}
+            />
+          ))}
         </View>
       </View>
-      {wrongCount > 0 ? <StepRetryBubble key={wrongCount} /> : null}
     </>
   );
 }
