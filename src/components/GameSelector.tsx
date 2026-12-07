@@ -110,7 +110,20 @@ export function GameSelector({ games, onSelect }: Props) {
           activeSize={activeSize}
           gap={gap}
           scale={scale}
-          onPress={() => (position === active ? onSelect(game) : setIndex(position))}
+          onPress={() => {
+            if (position === active) {
+              // A side card becomes logically active before it reaches the center.
+              // Repeated taps during that movement must not launch the game.
+              if (Math.abs(slot.value - index) < 0.05) onSelect(game);
+              return;
+            }
+            setIndex(current => {
+              // Keep the unbounded carousel position, just like the arrows do.
+              // Resetting to the array index reverses motion at the wrap boundary.
+              const wrapped = ((position - current) % count + count) % count;
+              return current + (wrapped >= count / 2 ? wrapped - count : wrapped);
+            });
+          }}
         />
       ))}
 
