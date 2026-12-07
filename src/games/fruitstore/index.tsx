@@ -14,6 +14,7 @@ import { WebFruitStoreBoard } from './WebBoard';
 import { WEB_STAGE, isWideShellLayout } from './webLayout';
 import { PORTRAIT } from './portraitLayout';
 import type { Action } from './game';
+import { scheduleSceneTransition } from './sceneTransition';
 
 export function FruitStoreScene(_props: GameSceneProps) {
   const { back } = useStageRouter();
@@ -45,8 +46,7 @@ export function FruitStoreScene(_props: GameSceneProps) {
     if (preview || !active || orderOpen) return;
     const delay = transitionDelay(state.screen);
     if (delay === null) return;
-    const timer = setTimeout(() => dispatch({ type: 'advance', fromScreen: state.screen }), delay);
-    return () => clearTimeout(timer);
+    return scheduleSceneTransition(delay, () => dispatch({ type: 'advance', fromScreen: state.screen }));
   }, [state.screen, preview, active, orderOpen]);
   useEffect(() => {
     if (!preview && isShelf(state.screen)) AccessibilityInfo.announceForAccessibility(`봉지: ${describeItems(state.selected)}. 주문: ${describeCounts(orderFor(state))}.`);
