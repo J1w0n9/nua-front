@@ -40,58 +40,6 @@ type PlayScreenProps = {
   onExit: () => void;
 };
 
-// TEMP: 안드로이드 제스처 진단용 계측. 원인 확정 후 제거한다.
-const PROBE: Record<string, number> = {
-  tick: 0, ctl: 0, ctlFin: 0, tapEnd: 0, tapFin: 0, hold: 0,
-  raw: 0, begin: 0, start: 0, update: 0, end: 0,
-  wPick: -1, wN: -1, wX: -1, wY: -1, wS: -1, evX: -1, evY: -1,
-  jPick: -1, jN: -1, jX: -1, jY: -1, jtap: -1
-};
-
-function probeHit(key: string, value?: number) {
-  PROBE[key] = value === undefined ? (PROBE[key] ?? 0) + 1 : value;
-}
-
-function probeLine(keys: string[]) {
-  return keys.map((key) => `${key}:${PROBE[key]}`).join(' ');
-}
-
-function GestureProbe() {
-  const [text, setText] = useState('probe');
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      PROBE.tick += 1;
-      setText(
-        probeLine(['tick', 'ctl', 'ctlFin', 'tapEnd', 'tapFin', 'hold', 'raw', 'begin', 'start', 'update', 'end']) +
-          '\n' +
-          probeLine(['wPick', 'wN', 'wX', 'wY', 'wS', 'evX', 'evY', 'jPick', 'jN', 'jX', 'jY', 'jtap'])
-      );
-    }, 500);
-
-    return () => clearInterval(id);
-  }, []);
-
-  return (
-    <Text
-      pointerEvents="none"
-      style={{
-        position: 'absolute',
-        top: 2,
-        right: 4,
-        zIndex: 50,
-        fontSize: 9,
-        color: '#000000',
-        backgroundColor: '#FFFFFFCC',
-        paddingHorizontal: 4,
-        paddingVertical: 2
-      }}
-    >
-      {text}
-    </Text>
-  );
-}
-
 export function PlayScreen(props: PlayScreenProps) {
   const [round, setRound] = useState(0);
   return <PlayRound key={`${props.stageId}-${round}`} {...props} onRestart={() => setRound(value => value + 1)} />;
@@ -390,16 +338,12 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
     [flip, placed, pieces, stage.flip]
   );
 
-  // TEMP: pick 을 JS 스레드(권위 있는 hits)에서 수행하고, UI 스레드 판정과 나란히 기록한다.
-  const probeGrab = useCallback(
+  // 조각 집기는 JS 스레드에서 한다. hits(shared value) 는 매 프레임 갈아끼우는 렌더용 값이라
+  // 그걸 읽어 판정하면 길이가 모자란 배열이 잡혀 조각을 놓친다.
+  const beginGrab = useCallback(
     (x: number, y: number) => {
       const values = readGeometry();
       const index = pickPiece(values, shapes, sizes, x, y);
-
-      probeHit('jPick', index);
-      probeHit('jN', values.length);
-      probeHit('jX', values[0] ?? -1);
-      probeHit('jY', values[1] ?? -1);
 
       if (index < 0 || placedFlags[index]) {
         activeIndex.value = -1;
@@ -420,11 +364,9 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
     [activeIndex, grabDX, grabDY, placedFlags, readGeometry, shapes, size.height, size.width, sizes, touchX, touchY]
   );
 
-  const probeTapAt = useCallback(
+  const tapAt = useCallback(
     (x: number, y: number) => {
       const index = pickPiece(readGeometry(), shapes, sizes, x, y);
-
-      probeHit('jtap', index);
 
       if (index >= 0) {
         handleTapIndex(index);
@@ -433,7 +375,7 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
     [handleTapIndex, readGeometry, shapes, sizes]
   );
 
-  const probeHoldAt = useCallback(
+  const holdAt = useCallback(
     (x: number, y: number) => {
       const index = pickPiece(readGeometry(), shapes, sizes, x, y);
 
@@ -446,30 +388,11 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
 
   const pan = Gesture.Pan()
     .minDistance(8)
-    .onBegin(() => {
-      runOnJS(probeHit)('begin');
-    })
-    .onTouchesDown(() => {
-      runOnJS(probeHit)('raw');
-    })
     .onStart((event) => {
-      const values = hits.value;
-      const index = pickPiece(values, shapes, sizes, event.x, event.y);
-
-      runOnJS(probeHit)('start');
-      runOnJS(probeHit)('wPick', index);
-      runOnJS(probeHit)('wN', values.length);
-      runOnJS(probeHit)('wX', values[0] === undefined ? -1 : values[0]);
-      runOnJS(probeHit)('wY', values[1] === undefined ? -1 : values[1]);
-      runOnJS(probeHit)('wS', shapes.length);
-      runOnJS(probeHit)('evX', Math.round(event.x));
-      runOnJS(probeHit)('evY', Math.round(event.y));
-      runOnJS(probeGrab)(event.x, event.y);
+      runOnJS(beginGrab)(event.x, event.y);
     })
     .onUpdate((event) => {
       const index = activeIndex.value;
-
-      runOnJS(probeHit)('update');
 
       if (index < 0) {
         return;
@@ -483,8 +406,6 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
     })
     .onEnd(() => {
       const index = activeIndex.value;
-
-      runOnJS(probeHit)('end');
 
       if (index < 0) {
         return;
@@ -506,21 +427,14 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
     .minDuration(FLIP_HOLD)
     .enabled(stage.flip)
     .onStart((event) => {
-      runOnJS(probeHit)('hold');
-      runOnJS(probeHoldAt)(event.x, event.y);
+      runOnJS(holdAt)(event.x, event.y);
     });
 
   const tap = Gesture.Tap()
     .maxDuration(190)
     .onEnd((event, success) => {
-      runOnJS(probeHit)('tapEnd');
-
       if (!success) return;
-
-      runOnJS(probeTapAt)(event.x, event.y);
-    })
-    .onFinalize(() => {
-      runOnJS(probeHit)('tapFin');
+      runOnJS(tapAt)(event.x, event.y);
     });
 
   const gesture = stage.flip ? Gesture.Exclusive(pan, longPress, tap) : Gesture.Exclusive(pan, tap);
@@ -641,15 +555,6 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
         )}
       </View>
       </SafeAreaView>
-
-      <GestureDetector
-        gesture={Gesture.Tap()
-          .onEnd(() => runOnJS(probeHit)('ctl'))
-          .onFinalize(() => runOnJS(probeHit)('ctlFin'))}
-      >
-        <View style={{ position: 'absolute', right: 8, bottom: 8, width: 56, height: 56, backgroundColor: '#FF3B30' }} />
-      </GestureDetector>
-      <GestureProbe />
     </View>
   );
 }
