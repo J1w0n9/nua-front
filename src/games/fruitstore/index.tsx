@@ -15,12 +15,15 @@ import { WEB_STAGE, isWideShellLayout } from './webLayout';
 import { PORTRAIT } from './portraitLayout';
 import type { Action } from './game';
 import { scheduleSceneTransition } from './sceneTransition';
+import { ENDING_SCREEN } from './game';
+import { AquariumEnding } from './AquariumEnding';
 
 export function FruitStoreScene(_props: GameSceneProps) {
-  const { back } = useStageRouter();
-  const params = useLocalSearchParams<{ screen?: string }>();
+  const { back, go } = useStageRouter();
+  const params = useLocalSearchParams<{ screen?: string; ending?: string }>();
   const requested = Number(params.screen);
-  const preview = Number.isInteger(requested) && requested >= 1 && requested <= SCREENS.length;
+  const endingPreview = __DEV__ && params.ending === '1';
+  const preview = endingPreview || Number.isInteger(requested) && requested >= 1 && requested <= SCREENS.length;
   const [previewIndex, setPreviewIndex] = useState(preview ? requested - 1 : 0);
   const [state, dispatch] = useReducer(gameReducer, undefined, () => { const saved = useAquariumStore.getState(); return createInitialState(saved.totalServed, saved.previousOrders); });
   useEffect(() => { if (!preview) useAquariumStore.getState().remember(state.totalServed, completedOrdersFor(state)); }, [state.totalServed, state.previousOrders, state.screen, preview]);
@@ -60,6 +63,14 @@ export function FruitStoreScene(_props: GameSceneProps) {
     dispatch(action);
   };
   const safeArea = { paddingLeft: insets.left, paddingRight: insets.right, paddingTop: insets.top, paddingBottom: insets.bottom };
+  if (endingPreview || state.screen === ENDING_SCREEN) return <View style={[styles.root, safeArea]}>
+    <StatusBar hidden />
+    <AquariumEnding onHome={() => go('/')} onReplay={() => {
+      if (endingPreview) { go('/games/fruitstore'); return; }
+      useAquariumStore.getState().reset();
+      dispatch({ type: 'replay' });
+    }} />
+  </View>;
   const stageSize = wide ? { width: availableWidth, height: availableHeight } : { width: geometry.width, height: geometry.height };
   const stageTransform = { width: design.width, height: design.height, left: (stageSize.width - design.width) / 2, top: (stageSize.height - design.height) / 2, transform: [{ scale }] };
   return (
