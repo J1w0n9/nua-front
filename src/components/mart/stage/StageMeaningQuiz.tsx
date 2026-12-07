@@ -55,7 +55,7 @@ export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizP
             </Defs>
             <Circle cx={93} cy={93} r={93} fill="url(#meaning-quiz-glow)" />
           </Svg>
-          <MartImagePlaceholder imageSrc={getMartWordImage(word)} className="w-[160px] h-[150px] rounded-2xl" />
+          <MartImagePlaceholder imageSrc={getMartWordImage(word)} width={160} height={150} borderRadius={16} />
         </View>
         <View className="w-[280px] gap-3">
           {options.map((option) => {

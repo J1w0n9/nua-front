@@ -164,7 +164,7 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
               justifyContent: 'center',
             }}
           >
-            <MartImagePlaceholder imageSrc={getMartWordImage(word)} className="w-[280px] h-[200px] rounded-2xl" />
+            <MartImagePlaceholder imageSrc={getMartWordImage(word)} width={280} height={200} borderRadius={16} />
           </View>
           <OceanRetryButton onPress={handleRetry} />
         </View>
@@ -182,7 +182,7 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
               justifyContent: 'center',
             }}
           >
-            <MartImagePlaceholder imageSrc={getMartWordImage(word)} className="w-[300px] h-[80px] rounded-xl" />
+            <MartImagePlaceholder imageSrc={getMartWordImage(word)} width={300} height={80} borderRadius={12} />
           </View>
           <ProductTagCard syllables={syllables} filled={filled} />
           <View className="flex-row flex-wrap gap-3 w-[320px] justify-center">
