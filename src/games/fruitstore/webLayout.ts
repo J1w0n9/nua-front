@@ -5,7 +5,7 @@ export const WEB_SHELF = { x: 25, y: 75, w: 522, h: 400.2 };
 export const webPacks = (packs: readonly number[]) => packs.map((index, slot) => ({
   index,
   x: WEB_SHELF.x + (21 + slot % 2 * 172) * 1.45,
-  y: WEB_SHELF.y + (28 + Math.floor(slot / 2) * 75) * 1.45,
+  y: WEB_SHELF.y + (22 + Math.floor(slot / 2) * 80) * 1.45,
   w: 211.7,
   h: 107.3,
 }));

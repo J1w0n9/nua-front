@@ -1,10 +1,15 @@
+import { ItemSelection } from './ItemSelection';
+import { ORDER_INVITE, ORDER_RETURN, ITEM_SELECTION, SELECTION_CLOSE } from './game';
+import { StockCompartments } from './StockCompartments';
+import { Button } from './Button';
+import { UnlockReward } from './UnlockReward';
 import { ShopDialogue } from './ShopDialogue';
 import { OceanLife } from './OceanLife';
 import { PictureHint } from './PictureHint';
 import { GameText as Text } from '@/components/GameText';
-import { useCheckoutMotion, MovingBasket, CustomerReaction } from './GameMotion';
+import { useCheckoutMotion, useCustomerEntrance, MovingBasket, CustomerReaction } from './GameMotion';
 import { OrderPresentation } from './OrderPresentation';
-import { stockPacks, BASKET_MOVE_MS, orderFor, orderItems, describeCounts, describeItems, ITEM_NAMES, itemKind } from './game';
+import { customerIndexFor, stockPacks, BASKET_MOVE_MS, orderFor, orderItems, describeCounts, describeItems, ITEM_NAMES, itemKind } from './game';
 import { OrderFeedback } from './OrderFeedback';
 import { useMemo, useRef, useState } from 'react';
 import { Animated, Image, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -13,7 +18,7 @@ import type { ViewStyle } from 'react-native';
 
 import { CUSTOMER_COUNT, isShelf, isSuccess, orderSize, availablePack } from './game';
 import type { Action, State } from './game';
-import { ART, BasketArt, Character, Coin, GroundShadow, CounterArt, GlossyButton, OutlinedLabel, Register, AquariumArt, Shell, ShellPack, ItemCounts, SeaItem } from './PortraitArt';
+import { ART, BasketArt, Character, Coin, GroundShadow, CounterArt, Register, AquariumArt, Shell, ShellPack, ItemCounts, SeaItem } from './PortraitArt';
 import { PORTRAIT, PORTRAIT_BASKET, shelfSlots } from './portraitLayout';
 import { BASKET, SHELF, FLOOR, FLOOR_SLOTS, containsPoint, floorSlotAt, TAP_DISTANCE } from './interaction';
 
@@ -21,17 +26,13 @@ export const COLORS = { background: '#02B6EF', ink: '#143A9F' };
 export const SCREENS = ['손님 도착', '손님 맞이', '주문 받기', '주문서 열기', '주문 확인', '진열대로', '진열대 도착', '물건 고르기', '조개 담기', '주문 수량 완성', '많이 담았어요', '계산대로', '건네주기', '수량 확인', '주문 성공', '많아요', '조개 되돌리기', '수량 수정 완료', '주문 성공', '모자라요', '조개 더 담기', '수량 수정 완료', '주문 성공', '보상', '장사 완료', '오늘의 결과'].map(name => ({ name }));
 const at = (left: number, top: number, width?: number, height?: number): ViewStyle => ({ position: 'absolute', left, top, width, height });
 
-export function Button({ label, text, onPress, x, y, w = 252, h = 76, yellow = false, disabled = false }: { label: string; text: string; onPress: () => void; x: number; y: number; w?: number; h?: number; yellow?: boolean; disabled?: boolean }) {
-  return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [at(x, y, w, h), { opacity: disabled ? .72 : 1, transform: [{ scale: pressed ? .96 : 1 }] }]}>
-    <View pointerEvents="none"><GlossyButton width={w} height={h} yellow={yellow} /><View style={StyleSheet.absoluteFill}><OutlinedLabel text={text} width={w} height={h - 6} fontSize={text.length > 10 ? 22 : text.length > 7 ? 25 : 30} /></View></View>
-  </Pressable>;
-}
+export { Button } from './Button';
 
 export function Header({ state, onExit }: { state: State; onExit: () => void }) {
   return <>
     <Button label="게임 선택으로 돌아가기" text="‹" x={10} y={28} w={54} h={54} onPress={onExit} />
     <View style={[at(69, 28, 309, 49), styles.header]}>
-      {Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i} style={{ opacity: i <= state.completed ? 1 : .24 }}><Character kind="customer" width={35} height={39} />{i < state.completed && <Text style={styles.check}>✓</Text>}</View>)}
+      {Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i} style={{ opacity: i <= state.completed ? 1 : .24 }}><Character kind="customer" customerIndex={i} width={35} height={39} />{i < state.completed && <Text style={styles.check}>✓</Text>}</View>)}
       <View style={styles.divider} /><Coin size={33} /><Text testID="shellstore-coins" style={styles.coinCount}>{state.coins}</Text>
     </View>
   </>;
@@ -41,19 +42,26 @@ function Order({ onPress, order }: { onPress: () => void; order: ReturnType<type
   return <Pressable accessibilityRole="button" accessibilityLabel="주문서 다시 보기" onPress={onPress} style={[at(247, 88, 128, 58), styles.ticket]}><ItemCounts counts={order} size={Object.values(order).filter(n => n > 0).length > 3 ? 21 : 28} /><Text style={styles.star}>★</Text></Pressable>;
 }
 
-export function DraggablePack({ rect, label, count, items, scale, onTap, onDrop, onDrag, selected = false, separated = false, scatterSeed, children, onDropItem }: {
+export function DraggablePack({ rect, label, count, items, scale, onTap, onDrop, onDrag, selected = false, separated = false, stock = false, children, onDropItem }: {
   rect: { x: number; y: number; w: number; h: number }; label: string; count: number; items?: readonly number[]; scale: number;
-  onTap: () => void; onDrop: (x: number, y: number) => void; onDrag: (quantity: number) => void; selected?: boolean; separated?: boolean; scatterSeed?: number; children?: ReactNode; onDropItem?: (id: number, x: number, y: number) => void;
+  onTap: () => void; onDrop: (x: number, y: number) => void; onDrag: (quantity: number) => void; selected?: boolean; separated?: boolean; stock?: boolean; children?: ReactNode; onDropItem?: (id: number, x: number, y: number) => void;
 }) {
   const offset = useRef(new Animated.ValueXY()).current;
   const travel = useRef(0);
+  const grab = useRef({ x: rect.w / 2, y: rect.h / 2 });
   const [dragging, setDragging] = useState(false);
   const current = useRef({ scale, onTap, onDrop, onDrag, count, rect });
   current.current = { scale, onTap, onDrop, onDrag, count, rect };
   const responder = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
-    onPanResponderGrant: () => { offset.stopAnimation(); offset.setValue({ x: 0, y: 0 }); travel.current = 0; },
+    onPanResponderGrant: (event) => {
+      // The group surface fills the card, so drops follow the actual finger position.
+      if (onDropItem) {
+        const unit = Platform.OS === 'web' ? current.current.scale : 1;
+        grab.current = { x: event.nativeEvent.locationX / unit, y: event.nativeEvent.locationY / unit };
+      }
+      offset.stopAnimation(); offset.setValue({ x: 0, y: 0 }); travel.current = 0; },
     onPanResponderMove: (_, g) => {
       travel.current = Math.max(travel.current, Math.abs(g.dx) + Math.abs(g.dy));
       if (travel.current > TAP_DISTANCE) { setDragging(true); current.current.onDrag(current.current.count); }
@@ -61,8 +69,8 @@ export function DraggablePack({ rect, label, count, items, scale, onTap, onDrop,
     },
     onPanResponderRelease: (_, g) => {
       const now = current.current;
-      const x = now.rect.x + now.rect.w / 2 + g.dx / now.scale;
-      const y = now.rect.y + (onDropItem ? now.rect.h - 8 : now.rect.h / 2) + g.dy / now.scale;
+      const x = now.rect.x + (onDropItem ? grab.current.x : now.rect.w / 2) + g.dx / now.scale;
+      const y = now.rect.y + (onDropItem ? grab.current.y : now.rect.h / 2) + g.dy / now.scale;
       const distance = Math.max(travel.current, Math.abs(g.dx) + Math.abs(g.dy));
       setDragging(false); now.onDrag(0);
       // A drag returning to its origin is a cancellation, never an activation.
@@ -73,13 +81,13 @@ export function DraggablePack({ rect, label, count, items, scale, onTap, onDrop,
     onPanResponderTerminate: () => { setDragging(false); current.current.onDrag(0); offset.setValue({ x: 0, y: 0 }); },
   }), [offset]);
   const keyboard = Platform.OS === 'web' ? { tabIndex: 0 as const, onKeyDown: (e: { key: string; preventDefault: () => void }) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onTap(); } } } : {};
-  return <Animated.View {...(onDropItem ? {} : responder.panHandlers)} {...keyboard} accessible={!onDropItem} role={onDropItem ? 'group' : 'button'} accessibilityLabel={label} accessibilityState={{ selected }} accessibilityHint="원하는 자리로 끌어서 놓아 주세요" accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={onTap} onAccessibilityTap={onTap} style={[at(rect.x, rect.y, rect.w, rect.h), selected && styles.selectedPack, { zIndex: dragging ? 50 : 5, transform: offset.getTranslateTransform() }]}>{children ?? (items && onDropItem ? <View pointerEvents="box-none" style={{ width: rect.w, height: rect.h }}>{items.map((id, i) => {
+  return <Animated.View {...(onDropItem ? {} : responder.panHandlers)} {...keyboard} accessible={!onDropItem} role={onDropItem ? 'group' : 'button'} accessibilityLabel={label} accessibilityState={{ selected }} accessibilityHint="원하는 자리로 끌어서 놓아 주세요" accessibilityActions={[{ name: 'activate' }]} onAccessibilityAction={onTap} onAccessibilityTap={onTap} style={[at(rect.x, rect.y, rect.w, rect.h), selected && styles.selectedPack, { zIndex: dragging ? 50 : 5, transform: offset.getTranslateTransform() }]}>{children ?? (items && onDropItem ? <View pointerEvents="box-none" style={{ width: rect.w, height: rect.h }}><View {...responder.panHandlers} {...keyboard} testID="floor-group-handle" accessible accessibilityRole="button" accessibilityLabel="묶음 전체 끌기" style={{ position: 'absolute', left: 0, top: 0, width: rect.w, height: rect.h, borderRadius: 18, borderWidth: 2, borderColor: selected || dragging ? '#00B5DB' : '#DCC58C', backgroundColor: '#FFF8DB' }} />{items.map((id, i) => {
     const columns = Math.min(items.length, 3);
     const size = Math.min(38, rect.w / columns, (rect.h - 15) / Math.ceil(items.length / columns));
     const row = Math.floor(i / columns);
     const cells = Math.min(columns, items.length - row * columns);
     return <DraggablePack key={id} rect={{ x: (rect.w - cells * size) / 2 + i % columns * size, y: row * size, w: size, h: size }} label={`${ITEM_NAMES[itemKind(id)]} 한 개 꺼내기 ${id}`} count={1} scale={scale} onTap={() => {}} onDrag={n => { setDragging(n > 0); onDrag(n); }} onDrop={(x, y) => onDropItem(id, rect.x + x, rect.y + y)}><SeaItem kind={itemKind(id)} size={size} /></DraggablePack>;
-  })}<View {...responder.panHandlers} {...keyboard} testID="floor-group-handle" accessible accessibilityRole="button" accessibilityLabel="묶음 전체 끌기" style={{ zIndex: 60, position: 'absolute', left: 0, bottom: 0, width: rect.w, height: 16, alignItems: 'center', justifyContent: 'center' }}><View pointerEvents="none" style={{ width: 28, height: 4, borderRadius: 2, backgroundColor: '#CBA660' }} /></View></View> : <ShellPack count={count} items={items} width={rect.w} height={rect.h} separated={separated} scatterSeed={scatterSeed} />)}</Animated.View>;
+  })}</View> : <ShellPack count={count} items={items} width={rect.w} height={rect.h} separated={separated} stock={stock} />)}</Animated.View>;
 }
 
 export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrder, review = false }: {
@@ -102,6 +110,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
   const customer = { x: 215, y: 375, w: 175, h: 100 };
   const counterBasket = { x: 145, y: 520, w: 120, h: 87 };
   const checkout = useCheckoutMotion(scene, preview, PORTRAIT.width - BASKET.x, dispatch);
+  const entrance = useCustomerEntrance(scene, customerIndexFor(state), preview, PORTRAIT.width - customer.x + 30);
   return <Animated.View pointerEvents={checkout.busy ? 'none' : 'auto'} testID={`fruitstore-screen-${scene + 1}`} style={[styles.board, checkout.sceneStyle]}>
     <Image source={ART.ocean} resizeMode="cover" style={styles.background} accessible={false} />
     <OceanLife width={PORTRAIT.width} height={PORTRAIT.height} preview={preview} />
@@ -110,6 +119,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
       {shelf ? <>
         <Order onPress={onOrder} order={order} />
         <View pointerEvents="none" style={at(15, 147)}><AquariumArt /></View>
+        <StockCompartments slots={shelfSlots(stockPacks(state))} />
         <View testID="shell-counter-target" pointerEvents="none" style={at(225, 570, 145, 121)}><Character kind="cashier" width={145} height={121} /></View>
         <View pointerEvents="none" style={at(70, 663)}><CounterArt width={310} height={116} /></View>
         <View pointerEvents="none" style={at(303, 616)}><Register /></View>
@@ -131,7 +141,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
           if (target !== null && target !== index) { dispatch({ type: 'move-floor', from: index, to: target }); setChosenSlot(target); }
         }} />)}
         <PictureHint kinds={state.kinds} compact mode={count > 0 ? "checkout" : "combine"} style={at(15, 565, 205, 55)} />
-        {shelfSlots(stockPacks(state)).map(slot => { const index = slot.index; const remaining = availablePack(state, index).length; return remaining > 0 && <DraggablePack key={`shelf-${index}`} rect={slot} separated scatterSeed={state.stockSeed + state.completed * 101 + index * 7919} items={availablePack(state, index)} label={`${ITEM_NAMES[itemKind(availablePack(state, index)[0])]} 묶음 ${index + 1}, ${remaining}개 바닥에 놓기`} count={remaining} scale={scale} onDrag={n => setDragSource(n ? 'shelf' : null)} onTap={() => {}} onDrop={(dropX, dropY) => { const target = floorSlotAt(dropX, dropY); if (target !== null) { dispatch({ type: 'stage-pack', pack: index, slot: target }); setChosenSlot(target); } }} />; })}
+        {shelfSlots(stockPacks(state)).map(slot => { const index = slot.index; const remaining = availablePack(state, index).length; return remaining > 0 && <DraggablePack key={`shelf-${index}`} rect={slot} separated stock items={availablePack(state, index)} label={`${ITEM_NAMES[itemKind(availablePack(state, index)[0])]} 묶음 ${index + 1}, ${remaining}개 바닥에 놓기`} count={remaining} scale={scale} onDrag={n => setDragSource(n ? 'shelf' : null)} onTap={() => {}} onDrop={(dropX, dropY) => { const target = floorSlotAt(dropX, dropY); if (target !== null) { dispatch({ type: 'stage-pack', pack: index, slot: target }); setChosenSlot(target); } }} />; })}
 
       </> : <>
         <View pointerEvents="none" style={at(-18, 220, 130, 15)}><View style={styles.sideShelf} /></View>
@@ -141,14 +151,14 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
         <View pointerEvents="none" testID="shell-counter-cashier" style={at(41, 319, 210, 172)}><Character kind="cashier" width={210} height={172} /></View>
         <View pointerEvents="none" style={at(16, 476)}><CounterArt width={222} height={83} /></View>
         <View pointerEvents="none" style={at(29, 425)}><Register /></View>
-        <View testID="shell-customer-shadow" pointerEvents="none" style={at(227, 563, 115, 15)}><GroundShadow width={115} height={15} /></View>
-        <View testID="shell-delivery-target" pointerEvents="none" style={at(customer.x, customer.y, customer.w, customer.h)}><View style={at(-30, -20)}><CustomerReaction reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={205} height={240} /></View></View>
+        <Animated.View testID="customer-entrance" pointerEvents="none" style={[StyleSheet.absoluteFill, entrance.actorStyle]}><View testID="shell-customer-shadow" pointerEvents="none" style={at(227, 563, 115, 15)}><GroundShadow width={115} height={15} /></View>
+        <View testID="shell-delivery-target" pointerEvents="none" style={at(customer.x, customer.y, customer.w, customer.h)}><View style={at(-30, -20)}><CustomerReaction customerIndex={customerIndexFor(state)} reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={205} height={240} /></View></View></Animated.View>
         {scene >= 5 && scene < 24 && !correction && !success && <View style={[at(177, 231, 185, 100), styles.thought]}><ItemCounts counts={order} size={state.kinds.length > 3 ? 30 : 42} /><View style={styles.thoughtDot} /></View>}
         {(correction || success) && <OrderFeedback key={`feedback-${scene}`} items={state.selected} order={order} preview={preview} />}
         {scene === 6 && <View pointerEvents="none" style={at(145, 520)}><BasketArt count={0} width={120} height={87} /></View>}
         {(scene === 3 || scene === 4) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#123D7755' }]} />}
-        <ShopDialogue scene={scene} wide={false} preview={preview} />
-        {scene >= 1 && scene <= 4 && <OrderPresentation scene={scene} wide={false} order={order} preview={preview} review={review} onConfirm={advance} />}
+        <Animated.View testID="customer-greeting" pointerEvents="none" style={[StyleSheet.absoluteFill, entrance.greetingStyle]}><ShopDialogue scene={scene} wide={false} preview={preview} /></Animated.View>
+        {(scene >= 2 && scene <= 4 || scene === ORDER_INVITE || scene === ORDER_RETURN) && <OrderPresentation scene={scene} wide={false} order={order} preview={preview} review={review} onConfirm={advance} />}
         {scene === 12 ? <DraggablePack rect={counterBasket} label="손님에게 건넬 봉지" count={count} scale={scale} onTap={() => {}} onDrag={() => {}} onDrop={(x, y) => {
           if (containsPoint(customer, x, y)) dispatch({ type: 'deliver' });
           else if (x < 100 && y < 360) dispatch({ type: 'shelf' });
@@ -159,10 +169,11 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
 
         </>}
         {scene === 23 && <><View style={[at(139, 657, 112, 48), styles.reward]}><Coin size={37} /><Text style={styles.orderNumber}>+3</Text></View></>}
-        {scene < 3 && <Pressable accessibilityRole="button" accessibilityLabel="손님 주문 받기" onPress={advance} style={at(185, 355, 205, 240)} />}
-        {scene >= 24 && <View style={[at(34, 188, 322, 526), styles.summary]}><Text style={styles.summaryTitle}>✓</Text><Character kind="cashier" width={155} height={145} /><View style={{ flexDirection: 'row' }}>{Array.from({ length: state.completed }, (_, i) => <Character key={i} kind="customer" width={40} height={45} />)}</View><View style={styles.reward}><Coin size={48} /><Text testID="shellstore-total" style={styles.total}>{state.coins}</Text></View><Button label={scene === 24 ? '오늘 장사 결과 보기' : '가게로 돌아가 새로 시작'} text={scene === 24 ? '❯' : '⟳'} x={30} y={420} w={260} yellow onPress={scene === 24 ? advance : () => dispatch({ type: 'restart' })} /></View>}
+        {scene === 2 && <Pressable accessibilityRole="button" accessibilityLabel="손님 주문 받기" onPress={advance} style={at(185, 355, 205, 240)} />}
+        {scene >= 24 && <View style={[at(34, 188, 322, 526), styles.summary]}><Text style={styles.summaryTitle}>✓</Text><UnlockReward totalServed={state.totalServed} size={100} /><View style={{ flexDirection: 'row' }}>{Array.from({ length: state.completed }, (_, i) => <Character key={i} kind="customer" customerIndex={i} width={40} height={45} />)}</View><View style={styles.reward}><Coin size={48} /><Text testID="shellstore-total" style={styles.total}>{state.coins}</Text></View><Button label={scene === 24 ? '다음 손님 맞이하기' : '가게로 돌아가 새로 시작'} text={scene === 24 ? '❯' : '⟳'} x={30} y={420} w={260} yellow onPress={scene === 24 ? advance : () => dispatch({ type: 'restart' })} /></View>}
       </>}
     </>
+    {(scene === ITEM_SELECTION || scene === SELECTION_CLOSE) && <ItemSelection state={state} wide={false} dispatch={dispatch} />}
     {preview && <View pointerEvents="none" style={StyleSheet.absoluteFill} />}
   </Animated.View>;
 }

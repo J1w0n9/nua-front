@@ -4,15 +4,11 @@ export type Counts = Record<ItemKind, number>;
 export const ITEM_NAMES: Record<ItemKind, string> = { shell: '조개', pufferfish: '복어', clownfish: '니모', fish: '물고기', seaweed: '해초' };
 export const DEFAULT_KINDS: readonly ItemKind[] = ['shell', 'pufferfish', 'clownfish'];
 export const emptyCounts = (): Counts => ({ shell: 0, pufferfish: 0, clownfish: 0, fish: 0, seaweed: 0 });
-export const ORDERS: readonly Counts[] = [
-  { shell: 2, pufferfish: 1, clownfish: 1, fish: 0, seaweed: 0 }, { shell: 3, pufferfish: 2, clownfish: 2, fish: 0, seaweed: 0 },
-  { shell: 4, pufferfish: 3, clownfish: 3, fish: 0, seaweed: 0 }, { shell: 5, pufferfish: 4, clownfish: 4, fish: 0, seaweed: 0 },
-];
-export const ORDER_SIZES = ORDERS.map(order => order.shell + order.pufferfish + order.clownfish);
-// Stable item IDs are independent of where a bundle appears on the shelf.
-export const PACK_SIZES = [1, 4, 2, 5, 3, 6] as const;
-export const ITEMS_PER_KIND = PACK_SIZES.reduce<number>((sum, size) => sum + size, 0);
-export const SHELL_PACKS = ITEM_KINDS.flatMap(() => [...PACK_SIZES]);
+// Six copies of each size let a challenge offer multiple small bundles without
+// reusing item IDs. Only six of these catalog bundles are displayed at a time.
+export const PACK_SIZES = Array.from({ length: 6 }, () => [1, 4, 2, 5, 3, 6]).flat();
+export const ITEMS_PER_KIND = PACK_SIZES.reduce((sum, size) => sum + size, 0);
+export const SHELL_PACKS = ITEM_KINDS.flatMap(() => PACK_SIZES);
 export const itemKind = (id: number): ItemKind => ITEM_KINDS[Math.floor(id / ITEMS_PER_KIND)];
 export const countItems = (ids: readonly number[]): Counts => ids.reduce<Counts>((counts, id) => {
   counts[itemKind(id)]++; return counts;
@@ -32,8 +28,15 @@ export const packShells = (pack: number): number[] => {
   const start = SHELL_PACKS.slice(0, pack).reduce<number>((sum, size) => sum + size, 0);
   return Array.from({ length: SHELL_PACKS[pack] }, (_, i) => start + i);
 };
-export const CUSTOMER_COUNT = ORDER_SIZES.length;
+export const CUSTOMER_COUNT = 3;
+export const ORDER_INVITE = -3;
+export const ITEM_SELECTION = -1;
+export const SELECTION_CLOSE = -2;
+export const ORDER_RETURN = -4;
+export const SELECTION_MOTION_MS = 650;
 export const REWARD = 3;
+export const unlockedKinds = (totalServed: number): readonly ItemKind[] => ITEM_KINDS.slice(0, Math.min(ITEM_KINDS.length, 1 + Math.floor(totalServed / CUSTOMER_COUNT)));
+export const newlyUnlockedKind = (totalServed: number): ItemKind | undefined => totalServed > 0 && totalServed % CUSTOMER_COUNT === 0 ? ITEM_KINDS[totalServed / CUSTOMER_COUNT] : undefined;
 
 export type Correction = 'excess' | 'short' | null;
 export type State = {
@@ -43,18 +46,31 @@ export type State = {
   selected: number[];
   floor: number[][];
   completed: number;
+  totalServed: number;
   coins: number;
   correction: Correction;
 };
 /** Reward screens still show the order just completed, not the next customer's order. */
-export const orderFor = (state: Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds'>>): Counts => {
-  const customer = Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
-  const amounts = [ORDERS[customer].shell, ORDERS[customer].pufferfish, ORDERS[customer].clownfish];
+export const customerIndexFor = (state: Pick<State, 'screen' | 'completed'>) => Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
+type OrderState = Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds' | 'totalServed'>>;
+/** Rewards have already incremented totalServed, but must keep the solved puzzle. */
+export const servedForOrder = (state: OrderState) => Math.max(0, (state.totalServed ?? state.completed) - (state.screen >= 23 ? 1 : 0));
+export function challengeFor(state: OrderState): { kind: ItemKind; target: number } {
+  const served = servedForOrder(state);
+  const customer = customerIndexFor(state);
+  const kinds = state.kinds?.length ? state.kinds : DEFAULT_KINDS;
+  const kind = kinds[customer % kinds.length];
+  const target = served < 6 ? customer + 2 : served < 9 ? customer + 4 : served < 12 ? [3, 5, 5][customer] : [4, 5, 6][customer];
+  return { kind, target };
+}
+export const orderFor = (state: OrderState): Counts => {
+  const challenge = challengeFor(state);
   const counts = emptyCounts();
-  (state.kinds ?? DEFAULT_KINDS).forEach((kind, row) => { counts[kind] = amounts[row % amounts.length]; });
+  (state.kinds ?? DEFAULT_KINDS).forEach(kind => { counts[kind] = kind === challenge.kind ? challenge.target : customerIndexFor(state) + 1; });
   return counts;
 };
-export const orderSize = (state: Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds'>>) => orderItems(orderFor(state)).length;
+export const orderSize = (state: OrderState) => orderItems(orderFor(state)).length;
+export const orderReviewState = (state: State): State => ({ ...state, screen: 4, completed: customerIndexFor(state), totalServed: servedForOrder(state) });
 
 export type Action =
   | { type: 'toggle-kind'; kind: ItemKind }
@@ -73,30 +89,51 @@ export type Action =
   | { type: 'restart' };
 
 export const emptyFloor = (): number[][] => Array.from({ length: 6 }, () => []);
-export const initialState: State = { screen: -1, stockSeed: 0, kinds: [], selected: [], floor: emptyFloor(), completed: 0, coins: 0, correction: null };
+export function createInitialState(totalServed = 0): State {
+  const saved = Number.isSafeInteger(totalServed) && totalServed >= 0 ? totalServed : 0;
+  const completed = saved % CUSTOMER_COUNT;
+  return { screen: 0, stockSeed: 0, kinds: [], selected: [], floor: emptyFloor(), completed, totalServed: saved, coins: completed * REWARD, correction: null };
+}
+export const initialState: State = createInitialState();
 /** Random order per visit/customer, stable while dragging or reviewing an order. */
-export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' | 'stockSeed'>): number[] {
+export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' | 'stockSeed'> & Partial<Pick<State, 'totalServed'>>): number[] {
   if (!state.kinds.length) return [];
-  const customer = Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
   const order = orderFor(state);
-  const packs = Array.from({ length: 6 }, (_, slot) => {
-    const kind = state.kinds[slot % state.kinds.length];
-    const kindIndex = ITEM_KINDS.indexOf(kind);
-    const offset = (customer + kindIndex) % 3;
-    const large = [3, 5, 1]; // sizes 5, 6, 4, rotated between kinds and customers
-    const sequence = [large[offset], 0, large[(offset + 1) % 3], 2, large[(offset + 2) % 3], 4];
-    // Keep every bundle unique while guaranteeing enough stock even with five kinds.
-    const sufficient = sequence.findIndex(pack => PACK_SIZES[pack] >= order[kind]);
-    [sequence[0], sequence[sufficient]] = [sequence[sufficient], sequence[0]];
-    return kindIndex * PACK_SIZES.length + sequence[Math.floor(slot / state.kinds.length)];
-  });
-  let random = (state.stockSeed ^ Math.imul(customer + 1, 0x9e3779b9)) >>> 0;
-  for (let i = packs.length - 1; i > 0; i--) {
+  const challenge = challengeFor(state);
+  let random = (state.stockSeed ^ Math.imul(servedForOrder(state) + 1, 0x9e3779b9)) >>> 0;
+  const nextRandom = () => {
     random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
-    const j = Math.floor(random / 4294967296 * (i + 1));
-    [packs[i], packs[j]] = [packs[j], packs[i]];
+    return random / 4294967296;
+  };
+  const shuffle = <T,>(values: T[]): T[] => {
+    for (let i = values.length - 1; i > 0; i--) {
+      const j = Math.floor(nextRandom() * (i + 1));
+      [values[i], values[j]] = [values[j], values[i]];
+    }
+    return values;
+  };
+  const bundles: { kind: ItemKind; size: number }[] = [];
+  for (const kind of state.kinds) {
+    const target = order[kind];
+    const slots = kind === challenge.kind ? 7 - state.kinds.length : 1;
+    const allowed = [1, 2, 3, 4, 5, 6].filter(size => size !== target);
+    // A kind with one slot must be splittable on its own. Its order is at most
+    // three, so several larger sizes remain available for random selection.
+    const options = shuffle(slots === 1 ? allowed.filter(size => size > target) : allowed);
+    const sizes = Array.from({ length: slots }, (_, i) => options[i % options.length]);
+    // Multi-slot orders can merge or split. Keep enough stock even if a shuffle
+    // starts with small sizes (for example 1+2 for a six-item order).
+    if (sizes.reduce((sum, size) => sum + size, 0) < target) sizes[0] = Math.max(...allowed);
+    for (const size of sizes) bundles.push({ kind, size });
   }
-  return packs;
+  const used = new Set<number>();
+  const packs = bundles.map(({ kind, size }) => {
+    const local = PACK_SIZES.findIndex((n, i) => n === size && !used.has(ITEM_KINDS.indexOf(kind) * PACK_SIZES.length + i));
+    const pack = ITEM_KINDS.indexOf(kind) * PACK_SIZES.length + local;
+    used.add(pack);
+    return pack;
+  });
+  return shuffle(packs);
 }
 export const availablePack = (state: State, pack: number) => {
   if (!Number.isInteger(pack) || pack < 0 || pack >= SHELL_PACKS.length || !stockPacks(state).includes(pack)) return [];
@@ -136,12 +173,12 @@ function shelfScreen(items: number[], correction: Correction, target: Counts) {
 export function gameReducer(state: State, action: Action): State {
   const target = orderFor(state);
   if (action.type === 'toggle-kind') {
-    if (state.screen !== -1 || !ITEM_KINDS.includes(action.kind)) return state;
+    if (state.screen !== ITEM_SELECTION || !unlockedKinds(state.totalServed).includes(action.kind)) return state;
     const kinds = state.kinds.includes(action.kind) ? state.kinds.filter(kind => kind !== action.kind) : ITEM_KINDS.filter(kind => state.kinds.includes(kind) || kind === action.kind);
     return { ...state, kinds };
   }
-  if (action.type === 'start') return state.screen === -1 && state.kinds.length > 0 ? { ...state, screen: 0, stockSeed: (action.seed ?? state.stockSeed) >>> 0 } : state;
-  if (action.type === 'restart') return { ...initialState, selected: [], floor: emptyFloor() };
+  if (action.type === 'start') return state.screen === ITEM_SELECTION && state.kinds.length > 0 && state.kinds.every(kind => unlockedKinds(state.totalServed).includes(kind)) ? { ...state, screen: SELECTION_CLOSE, stockSeed: (action.seed ?? state.stockSeed) >>> 0 } : state;
+  if (action.type === 'restart') return createInitialState(state.totalServed);
   if (action.type === 'stage-pack') {
     if (!isShelf(state.screen)) return state;
     const slot = action.slot;
@@ -194,19 +231,23 @@ export function gameReducer(state: State, action: Action): State {
     const correction = state.screen === 15 ? 'excess' : state.screen === 19 ? 'short' : state.correction;
     return { ...state, correction, screen: shelfScreen(state.selected, correction, target) };
   }
-  if (state.screen === -1) return state;
+  if (state.screen === ITEM_SELECTION) return state;
   // Ignore callbacks from a screen that has already transitioned (double taps or queued timers).
   if (action.type !== 'advance' || action.fromScreen !== state.screen) return state;
+  if (state.screen === 1) return { ...state, screen: ORDER_INVITE };
+  if (state.screen === ORDER_INVITE) return { ...state, screen: ITEM_SELECTION };
+  if (state.screen === SELECTION_CLOSE) return { ...state, screen: ORDER_RETURN };
+  if (state.screen === ORDER_RETURN) return { ...state, screen: 2 };
   if (state.screen === 15 || state.screen === 19) return gameReducer(state, { type: 'shelf' });
-  if (state.screen <= 6) return { ...state, screen: state.screen + 1 };
+  if (state.screen >= 0 && state.screen <= 6) return { ...state, screen: state.screen + 1 };
   if (state.screen === 11 || state.screen === 12) return { ...state, screen: state.screen + 1 };
   if (state.screen === 13) {
     const screen = hasExcess(state.selected, target) ? 15 : !orderMatches(state.selected, target) ? 19 : state.correction === 'excess' ? 18 : state.correction === 'short' ? 22 : 14;
     return { ...state, screen };
   }
-  if (isSuccess(state.screen)) return { ...state, screen: 23, completed: state.completed + 1, coins: state.coins + REWARD };
-  if (state.screen === 23) return state.completed === CUSTOMER_COUNT ? { ...state, screen: 24 } : { ...state, screen: 0, selected: [], floor: emptyFloor(), correction: null };
-  if (state.screen === 24) return { ...state, screen: 25 };
+  if (isSuccess(state.screen)) return { ...state, screen: 23, completed: state.completed + 1, totalServed: state.totalServed + 1, coins: state.coins + REWARD };
+  if (state.screen === 23) return state.completed === CUSTOMER_COUNT ? { ...state, screen: 24 } : { ...state, screen: 0, kinds: [], selected: [], floor: emptyFloor(), correction: null };
+  if (state.screen === 24) return createInitialState(state.totalServed);
   return state;
 }
 
@@ -214,13 +255,17 @@ export function gameReducer(state: State, action: Action): State {
 export const ORDER_MOVE_MS = 1000;
 export const ORDER_OPEN_MS = 600;
 export const BASKET_MOVE_MS = 1000;
+export const CUSTOMER_ENTER_MS = 900;
 
 export function transitionDelay(screen: number): number | null {
-  if (screen === 0) return 1400;
+  if (screen === ORDER_INVITE) return ORDER_MOVE_MS + 1400;
+  if (screen === SELECTION_CLOSE) return SELECTION_MOTION_MS + 200;
+  if (screen === ORDER_RETURN) return ORDER_MOVE_MS + 400;
+  if (screen === 0) return CUSTOMER_ENTER_MS + 1400;
   if ([1, 2].includes(screen)) return 2000;
-  if (screen === 24) return 1800;
+  if (screen === 24) return 3200;
   if ([15, 19].includes(screen)) return 4500;
-  if (screen === 4) return 4000;
+  if (screen === 4) return 3000;
   if (screen === 23) return 3000;
   if (screen === 3) return ORDER_MOVE_MS + ORDER_OPEN_MS + 600;
   if (screen === 5) return 1200;

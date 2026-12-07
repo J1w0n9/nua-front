@@ -1,4 +1,4 @@
-import { scatterPack } from './packLayout';
+import { countablePack } from './packLayout';
 import { FONT } from '@/theme';
 import { GameText as Text } from '@/components/GameText';
 import { ITEM_KINDS, itemKind, type ItemKind, type Counts } from './game';
@@ -43,10 +43,10 @@ export function ItemCounts({ counts, size = 28 }: { counts: Counts; size?: numbe
   return <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>{ITEM_KINDS.filter(kind => counts[kind] > 0).map(kind => <View key={kind} style={{ alignItems: 'center' }}><SeaItem kind={kind} size={size} /><Text style={{ color: '#143A9F', fontSize: size * .55, fontWeight: '900' }}>×{counts[kind]}</Text></View>)}</View>;
 }
 
-export function ShellPack({ count, items, width = 94, height = 58, badge = false, separated = false, scatterSeed }: { count: number; items?: readonly number[]; width?: number; height?: number; badge?: boolean; separated?: boolean; scatterSeed?: number }) {
+export function ShellPack({ count, items, width = 94, height = 58, badge = false, separated = false, stock = false }: { count: number; items?: readonly number[]; width?: number; height?: number; badge?: boolean; separated?: boolean; stock?: boolean }) {
   const n = Math.max(0, count);
-  if (scatterSeed !== undefined && n <= 6) {
-    return <View pointerEvents="none" style={{ width, height }}>{scatterPack(n, width, height, scatterSeed).map(({ x, y, size }, i) =>
+  if (stock && n <= 6) {
+    return <View pointerEvents="none" style={{ width, height }}>{countablePack(n, width, height).map(({ x, y, size }, i) =>
       <View key={items?.[i] ?? i} style={{ position: 'absolute', left: x, top: y }}><SeaItem kind={items ? itemKind(items[i]) : 'shell'} size={size} /></View>
     )}</View>;
   }
@@ -157,8 +157,10 @@ export function BasketArt({ count, items, width = 130, height = 94, showCount = 
   </View>;
 }
 
-export function Character({ kind, width, height }: { kind: 'cashier' | 'customer'; width: number; height: number }) {
-  return <Image source={ART[kind]} resizeMode="contain" style={{ width, height }} />;
+const CUSTOMER_ART = [ART.customer, require('../../assets/shellstore/customers/overalls.png'), require('../../assets/shellstore/customers/stripes.png')] as const;
+export function Character({ kind, width, height, customerIndex = 0 }: { kind: 'cashier' | 'customer'; width: number; height: number; customerIndex?: number }) {
+  const index = Math.min(CUSTOMER_ART.length - 1, Math.max(0, customerIndex));
+  return <Image testID={kind === 'customer' ? `aquarium-customer-${index}` : undefined} source={kind === 'customer' ? CUSTOMER_ART[index] : ART.cashier} resizeMode="contain" style={{ width, height }} />;
 }
 
 export function Logo() {

@@ -3,7 +3,7 @@ import { AccessibilityInfo, Animated, Easing, Pressable, View } from 'react-nati
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { GameText } from '@/components/GameText';
 import { GlossyButton, SeaItem } from './PortraitArt';
-import { describeCounts, ITEM_KINDS, ORDER_MOVE_MS, ORDER_OPEN_MS, type Counts } from './game';
+import { describeCounts, ITEM_KINDS, ORDER_INVITE, ORDER_RETURN, ORDER_MOVE_MS, ORDER_OPEN_MS, type Counts } from './game';
 
 /** The closed notebook travels first; the order is mounted only after its cover opens. */
 export function OrderPresentation({ scene, wide, order, preview, review, onConfirm }: { scene: number; wide: boolean; order: Counts; preview: boolean; review: boolean; onConfirm: () => void }) {
@@ -15,12 +15,15 @@ export function OrderPresentation({ scene, wide, order, preview, review, onConfi
   const frame = wide ? { x: 290, y: 159, w: 520, h: 300 } : kinds.length > 3 ? { x: 30, y: 272, w: 330, h: 300 } : { x: 30, y: 302, w: 330, h: 240 };
   const smallWidth = wide ? 200 : 165;
   const smallScale = smallWidth / frame.w;
-  const small = wide ? (scene === 1 ? { x: 790, y: 440 } : { x: 420, y: 405 }) : (scene === 1 ? { x: 210, y: 470 } : { x: 80, y: 445 });
+  const customer = wide ? { x: 790, y: 440 } : { x: 210, y: 470 };
+  const cashier = wide ? { x: 420, y: 405 } : { x: 80, y: 445 };
+  const small = scene === ORDER_INVITE ? customer : cashier;
+  const from = scene === ORDER_INVITE ? cashier : scene === ORDER_RETURN ? customer : small;
   const targetScale = scene >= 3 ? 1 : smallScale;
   const targetX = scene >= 3 ? 0 : small.x + smallWidth / 2 - (frame.x + frame.w / 2);
   const targetY = scene >= 3 ? 0 : small.y + frame.h * smallScale / 2 - (frame.y + frame.h / 2);
-  const x = useRef(new Animated.Value(targetX)).current;
-  const y = useRef(new Animated.Value(targetY)).current;
+  const x = useRef(new Animated.Value(scene < 3 ? from.x + smallWidth / 2 - (frame.x + frame.w / 2) : targetX)).current;
+  const y = useRef(new Animated.Value(scene < 3 ? from.y + frame.h * smallScale / 2 - (frame.y + frame.h / 2) : targetY)).current;
   const scale = useRef(new Animated.Value(targetScale)).current;
   const initiallyOpen = review || scene >= 4 || (preview && scene >= 3);
   const [revealed, setRevealed] = useState(initiallyOpen);
