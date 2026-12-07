@@ -42,6 +42,7 @@ export type Correction = 'excess' | 'short' | null;
 export type State = {
   screen: number;
   stockSeed: number;
+  previousOrders: Counts[];
   kinds: ItemKind[];
   selected: number[];
   floor: number[][];
@@ -52,23 +53,62 @@ export type State = {
 };
 /** Reward screens still show the order just completed, not the next customer's order. */
 export const customerIndexFor = (state: Pick<State, 'screen' | 'completed'>) => Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
-type OrderState = Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds' | 'totalServed'>>;
+type OrderState = Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds' | 'totalServed' | 'stockSeed' | 'previousOrders'>>;
 /** Rewards have already incremented totalServed, but must keep the solved puzzle. */
 export const servedForOrder = (state: OrderState) => Math.max(0, (state.totalServed ?? state.completed) - (state.screen >= 23 ? 1 : 0));
-export function challengeFor(state: OrderState): { kind: ItemKind; target: number } {
-  const served = servedForOrder(state);
-  const customer = customerIndexFor(state);
-  const kinds = state.kinds?.length ? state.kinds : DEFAULT_KINDS;
-  const kind = kinds[customer % kinds.length];
-  const target = served < 6 ? customer + 2 : served < 9 ? customer + 4 : served < 12 ? [3, 5, 5][customer] : [4, 5, 6][customer];
-  return { kind, target };
+/** Quantity range and requested-kind count grow with completed three-guest stages. */
+export function orderDifficulty(state: OrderState) {
+  const stage = Math.floor(servedForOrder(state) / CUSTOMER_COUNT) + 1;
+  const guest = customerIndexFor(state);
+  const profiles = [[1, 1, 1], [1, 1, 2], [1, 2, 3], [2, 2, 3], [2, 3, 3], [3, 3, 3]];
+  return { stage, min: stage <= 2 ? 2 : stage <= 4 ? 3 : 4, max: stage === 1 ? 4 : stage <= 3 ? 5 : 6, kinds: profiles[Math.min(stage, profiles.length) - 1][guest] };
 }
-export const orderFor = (state: OrderState): Counts => {
-  const challenge = challengeFor(state);
+
+function plannedOrder(state: OrderState): { counts: Counts; focus: ItemKind } {
+  const pool = state.kinds ?? DEFAULT_KINDS;
   const counts = emptyCounts();
-  (state.kinds ?? DEFAULT_KINDS).forEach(kind => { counts[kind] = kind === challenge.kind ? challenge.target : customerIndexFor(state) + 1; });
-  return counts;
-};
+  const difficulty = orderDifficulty(state);
+  const history = state.previousOrders ?? [];
+  const last = history.at(-1), beforeLast = history.at(-2);
+  let random = ((state.stockSeed ?? 0) ^ Math.imul(servedForOrder(state) + 1, 0x85ebca6b)) >>> 0;
+  random = Math.imul(random ^ (random >>> 16), 0x7feb352d);
+  random = Math.imul(random ^ (random >>> 15), 0x846ca68b);
+  random = (random ^ (random >>> 16)) >>> 0;
+  const next = () => {
+    random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
+    return random / 4294967296;
+  };
+  const candidates = [...pool];
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(next() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+  // Prefer kinds not requested by the preceding guest, whenever the child has
+  // selected alternatives. Equal priorities retain the seeded shuffled order.
+  candidates.sort((a, b) => Number((last?.[a] ?? 0) > 0) - Number((last?.[b] ?? 0) > 0));
+  const requested = candidates.slice(0, difficulty.kinds);
+  const focus = requested[0] ?? 'shell';
+  for (const kind of requested) {
+    // Only the focus can request six: it owns at least two stock slots. Other
+    // kinds must fit a non-matching, sufficiently large bundle in one slot.
+    const max = kind === focus ? difficulty.max : Math.min(5, difficulty.max);
+    const allowed = Array.from({ length: max - difficulty.min + 1 }, (_, i) => difficulty.min + i);
+    const different = allowed.filter(n => n !== last?.[kind]);
+    const varied = beforeLast && last && beforeLast[kind] > 0 && last[kind] === beforeLast[kind] + 1
+      ? different.filter(n => n !== last[kind] + 1) : different;
+    const quantities = varied.length ? varied : different;
+    counts[kind] = quantities[Math.floor(next() * quantities.length)];
+  }
+  return { counts, focus };
+}
+export function challengeFor(state: OrderState): { kind: ItemKind; target: number } {
+  const { counts, focus } = plannedOrder(state);
+  return { kind: focus, target: counts[focus] };
+}
+export const orderFor = (state: OrderState): Counts => plannedOrder(state).counts;
+/** Append a completed order only for the next guest; keep reward/review stable. */
+export const completedOrdersFor = (state: State): Counts[] => state.screen >= 23
+  ? [...(state.previousOrders ?? []), orderFor(state)].slice(-2) : state.previousOrders ?? [];
 export const orderSize = (state: OrderState) => orderItems(orderFor(state)).length;
 export const orderReviewState = (state: State): State => ({ ...state, screen: 4, completed: customerIndexFor(state), totalServed: servedForOrder(state) });
 
@@ -89,14 +129,14 @@ export type Action =
   | { type: 'restart' };
 
 export const emptyFloor = (): number[][] => Array.from({ length: 6 }, () => []);
-export function createInitialState(totalServed = 0): State {
+export function createInitialState(totalServed = 0, previousOrders: Counts[] = []): State {
   const saved = Number.isSafeInteger(totalServed) && totalServed >= 0 ? totalServed : 0;
   const completed = saved % CUSTOMER_COUNT;
-  return { screen: 0, stockSeed: 0, kinds: [], selected: [], floor: emptyFloor(), completed, totalServed: saved, coins: completed * REWARD, correction: null };
+  return { screen: 0, stockSeed: 0, previousOrders: previousOrders.slice(-2).map(order => ({ ...order })), kinds: [], selected: [], floor: emptyFloor(), completed, totalServed: saved, coins: completed * REWARD, correction: null };
 }
 export const initialState: State = createInitialState();
 /** Random order per visit/customer, stable while dragging or reviewing an order. */
-export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' | 'stockSeed'> & Partial<Pick<State, 'totalServed'>>): number[] {
+export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' | 'stockSeed'> & Partial<Pick<State, 'totalServed' | 'previousOrders'>>): number[] {
   if (!state.kinds.length) return [];
   const order = orderFor(state);
   const challenge = challengeFor(state);
@@ -117,8 +157,8 @@ export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' |
     const target = order[kind];
     const slots = kind === challenge.kind ? 7 - state.kinds.length : 1;
     const allowed = [1, 2, 3, 4, 5, 6].filter(size => size !== target);
-    // A kind with one slot must be splittable on its own. Its order is at most
-    // three, so several larger sizes remain available for random selection.
+    // Requested kinds with one slot need a larger bundle. Unrequested selected
+    // kinds keep random stock as sorting distractors (their target is zero).
     const options = shuffle(slots === 1 ? allowed.filter(size => size > target) : allowed);
     const sizes = Array.from({ length: slots }, (_, i) => options[i % options.length]);
     // Multi-slot orders can merge or split. Keep enough stock even if a shuffle
@@ -178,7 +218,7 @@ export function gameReducer(state: State, action: Action): State {
     return { ...state, kinds };
   }
   if (action.type === 'start') return state.screen === ITEM_SELECTION && state.kinds.length > 0 && state.kinds.every(kind => unlockedKinds(state.totalServed).includes(kind)) ? { ...state, screen: SELECTION_CLOSE, stockSeed: (action.seed ?? state.stockSeed) >>> 0 } : state;
-  if (action.type === 'restart') return createInitialState(state.totalServed);
+  if (action.type === 'restart') return createInitialState(state.totalServed, completedOrdersFor(state));
   if (action.type === 'stage-pack') {
     if (!isShelf(state.screen)) return state;
     const slot = action.slot;
@@ -246,8 +286,8 @@ export function gameReducer(state: State, action: Action): State {
     return { ...state, screen };
   }
   if (isSuccess(state.screen)) return { ...state, screen: 23, completed: state.completed + 1, totalServed: state.totalServed + 1, coins: state.coins + REWARD };
-  if (state.screen === 23) return state.completed === CUSTOMER_COUNT ? { ...state, screen: 24 } : { ...state, screen: 0, kinds: [], selected: [], floor: emptyFloor(), correction: null };
-  if (state.screen === 24) return createInitialState(state.totalServed);
+  if (state.screen === 23) return state.completed === CUSTOMER_COUNT ? { ...state, screen: 24 } : { ...state, screen: 0, previousOrders: completedOrdersFor(state), kinds: [], selected: [], floor: emptyFloor(), correction: null };
+  if (state.screen === 24) return createInitialState(state.totalServed, completedOrdersFor(state));
   return state;
 }
 

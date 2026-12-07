@@ -6,9 +6,17 @@ async function run(browser, mobile) {
   const { page, errors, button, press, stock, spot, floor, basket, drag, readOrder, deliver, chooseForCustomer } = await session(browser, mobile);
   try {
   await page.goto((process.env.BASE_URL || 'http://localhost:8082') + '/games/fruitstore');
-  for (let served = 0; served < Number(process.env.CUSTOMER_LIMIT || 13); served++) {
+  const history = [];
+  for (let served = 0; served < Number((mobile ? process.env.MOBILE_CUSTOMER_LIMIT : process.env.CUSTOMER_LIMIT) || process.env.CUSTOMER_LIMIT || 13); served++) {
     await chooseForCustomer(Object.keys(names).slice(0, Math.min(5, 1 + Math.floor(served / 3))));
     const order = await readOrder();
+    const last = history.at(-1);
+    if (last) { assert.notDeepEqual(order, last); for (const kind of Object.keys(order)) if(last[kind]) assert.notEqual(order[kind], last[kind]); }
+    if (served < 3) assert.equal(Object.keys(order).length, 1);
+    if (served === 3 || served === 4) assert.equal(Object.keys(order).length, 1);
+    if (served === 4) assert.notDeepEqual(Object.keys(order), Object.keys(last));
+    if (served === 5) assert.equal(Object.keys(order).length, 2);
+    history.push(order);
     assert.equal(await page.locator('[data-testid^="aquarium-compartment-"]').count(), 6);
     if (served === 0) await page.screenshot({ path: `/private/tmp/nua-random-stock-${mobile ? 'mobile' : 'web'}.png` });
     let merges = 0, splits = 0;
@@ -18,7 +26,7 @@ async function run(browser, mobile) {
       const options = await stock(kind).all();
       const labels = await Promise.all(options.map(el => el.getAttribute('aria-label')));
       const sizes = labels.map(label => Number(label.match(/, (\d+)개/)[1]));
-      if (served === 0) assert.deepEqual([...new Set(sizes)].sort((a, b) => a - b), [1, 3, 4, 5, 6]);
+      if (served === 0) assert.deepEqual([...new Set(sizes)].sort((a, b) => a - b), [1, 2, 3, 4, 5, 6].filter(size => size !== quantity));
       assert(sizes.every(size => size !== quantity), `no exact ${kind} bundle for order ${quantity}`);
       let plan, best = Infinity;
       for (let mask = 1; mask < 1 << sizes.length; mask++) {
@@ -49,7 +57,7 @@ async function run(browser, mobile) {
     await page.getByTestId('order-feedback-correct').waitFor();
     await page.getByTestId('fruitstore-screen-24').waitFor();
     assert.equal(await page.getByTestId('shellstore-coins').innerText(), String((served % 3 + 1) * 3));
-    console.log(`PASS ${mobile ? 'touch' : 'mouse'} customer ${served + 1}: ${merges} merges, ${splits} splits, correct delivery`);
+    console.log(`PASS ${mobile ? 'touch' : 'mouse'} customer ${served + 1} ${JSON.stringify(order)}: ${merges} merges, ${splits} splits, correct delivery`);
   }
   assert.deepEqual(errors, []);
   } catch (error) {

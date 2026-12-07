@@ -1,6 +1,7 @@
 import test from 'node:test';
+import { useAquariumStore } from '../../store/useAquariumStore.ts';
 import assert from 'node:assert/strict';
-import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, ORDER_INVITE, ITEM_SELECTION, SELECTION_CLOSE, ORDER_RETURN, customerIndexFor, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, orderReviewState, challengeFor, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, CUSTOMER_ENTER_MS, BASKET_MOVE_MS } from './game.ts';
+import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, ORDER_INVITE, ITEM_SELECTION, SELECTION_CLOSE, ORDER_RETURN, customerIndexFor, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, orderReviewState, challengeFor, orderDifficulty, completedOrdersFor, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, CUSTOMER_ENTER_MS, BASKET_MOVE_MS } from './game.ts';
 import { BASKET, FLOOR, floorSlotAt, containsPoint } from './interaction.ts';
 const advance = s => reduce(s, { type: 'advance', fromScreen: s.screen });
 const arrive = s => Array.from({ length: 3 }).reduce(advance, s);
@@ -46,7 +47,8 @@ test('all 31 selections have only chosen kinds, varied bounded bundles and three
    assert(sizes.every(n=>n>=1&&n<=6));
    assert.deepEqual([...new Set(packs.map(p=>itemKind(packShells(p)[0])))].sort(),[...kinds].sort());
    for(let pack=0;pack<SHELL_PACKS.length;pack++)if(!packs.includes(pack))assert.equal(stage(s,pack),s);
-   const order=orderFor(s);for(const kind of ITEM_KINDS)assert.equal(order[kind]>0,kinds.includes(kind));
+   const order=orderFor(s);for(const kind of ITEM_KINDS)if(order[kind]>0)assert(kinds.includes(kind));
+   assert.equal(Object.values(order).filter(Boolean).length,Math.min(kinds.length,orderDifficulty(s).kinds));
    assert.notEqual(JSON.stringify(order),previous);previous=JSON.stringify(order);
    conserve(s);s=exact(s);conserve(s);assert.deepEqual(countItems(s.selected),order);
    const before=s;const success=handOver(s);assert.equal(success.screen,14);
@@ -55,7 +57,7 @@ test('all 31 selections have only chosen kinds, varied bounded bundles and three
    assert.equal(reduce(s,{type:'advance',fromScreen:14}),s);s=advance(s);
    if(customer<CUSTOMER_COUNT-1){assert.equal(s.selected.length,0);assert.equal(s.floor.flat().length,0);s=begin(s,kinds);}
   }
-  assert.equal(s.screen,24);assert.equal(advance(s).screen,0);assert.deepEqual(reduce(s,{type:'restart'}),createInitialState(s.totalServed));
+  assert.equal(s.screen,24);assert.equal(advance(s).screen,0);assert.deepEqual(reduce(s,{type:'restart'}),createInitialState(s.totalServed,completedOrdersFor(s)));
  }
 });
 test('only same-kind shelf and floor groups merge and rejected drops preserve stock',()=>{
@@ -79,7 +81,7 @@ test('returning an extracted item or bundle restores its original shelf stock',(
 });
 test('basket unpacks into same-kind slots and remains intact when space runs out',()=>{
  let s=exact(start(ITEM_KINDS));s=reduce(s,{type:'unbasket',slot:4});assert.equal(s.selected.length,0);conserve(s);
- assert.equal(s.floor.filter(group=>group.length).length,5);
+ assert.equal(s.floor.filter(group=>group.length).length,Object.values(orderFor(s)).filter(Boolean).length);
  const original=exact(start(ITEM_KINDS));const full={...original,floor:Array.from({length:6},()=>[packShells(stockPacks(original)[0])[0]])};
  assert.equal(reduce(full,{type:'unbasket',slot:0}),full);
 });
@@ -101,6 +103,7 @@ test('wrong orders retain items and can be corrected without losing stock',()=>{
 test('all orders distinguish short, exact and excess counts',()=>{
  for(let total=0;total<18;total++)for(const kind of DEFAULT_KINDS)for(const delta of [-1,0,1]){
   const s={...start(),completed:total%3,totalServed:total},order=orderFor(s);
+  if(delta<0&&order[kind]===0)continue;
   const selected=orderItems({...order,[kind]:order[kind]+delta});
   assert.equal(handOver({...s,selected}).screen,delta<0?19:delta>0?15:14);
  }
@@ -118,7 +121,7 @@ test('invalid actions do not mutate inventory and unchosen stock cannot be dragg
 test('selection is required, locked during an order, and offered again on restart',()=>{
  assert.equal(initialState.screen,0);assert.equal(reduce(initialState,{type:'start'}),initialState);const selecting=arrive(initialState);assert.equal(advance(selecting),selecting);
  let s=choose(['fish','seaweed']);s=reduce(s,{type:'toggle-kind',kind:'fish'});assert.deepEqual(s.kinds,['seaweed']);
- s=reduce(s,{type:'start'});assert.equal(reduce(s,{type:'toggle-kind',kind:'shell'}),s);assert.deepEqual(reduce(s,{type:'restart'}),createInitialState(s.totalServed));
+ s=reduce(s,{type:'start'});assert.equal(reduce(s,{type:'toggle-kind',kind:'shell'}),s);assert.deepEqual(reduce(s,{type:'restart'}),createInitialState(s.totalServed,completedOrdersFor(s)));
 });
 test('handover finishes with a pause and delivery waits for the child',()=>{
  assert.ok(transitionDelay(2)>=ORDER_MOVE_MS+800);assert.ok(transitionDelay(3)>=ORDER_MOVE_MS+600);assert.ok(transitionDelay(6)>=2000);
@@ -141,7 +144,8 @@ test('stock shuffles between visits and customers but stays fixed throughout one
   assert.deepEqual(stockPacks({...s,screen:16}),packs);
   assert.deepEqual(stockPacks(stage(s,packs[0])),packs);
   assert(packs.every(p=>SHELL_PACKS[p]>=1&&SHELL_PACKS[p]<=6));
-  assert.notDeepEqual(stockPacks({...s,completed:1}),packs);
+  const next=begin(advance(advance(handOver(exact(s)))),['shell']);
+  assert.notDeepEqual(stockPacks(next),packs);
   conserve(stage(s,packs[0]));
  }
  assert(orders.size>50,'visits use many different permutations');
@@ -167,7 +171,7 @@ test('every kind excludes the exact order and stays solvable across selections, 
 test('order progression is retained on restart and retry',()=>{
  for(let total=0;total<21;total++){
   const s={...start(['shell']),completed:total%3,totalServed:total};
-  assert.equal(challengeFor(reduce(s,{type:'restart'})).target,challengeFor(s).target);
+  assert.deepEqual(orderDifficulty(reduce(s,{type:'restart'})),orderDifficulty(s));
   const wrong=handOver(take(s,'shell',1));assert.equal(wrong.screen,19);
   assert.deepEqual(stockPacks(advance(wrong)),stockPacks(s));assert.deepEqual(orderFor(wrong),orderFor(s));
  }
@@ -254,11 +258,62 @@ test('first order shuffles every other bundle size instead of filling the tank w
  const layouts=new Set();
  for(let seed=0;seed<100;seed++){
   const s={...begin(createInitialState(),['shell']),stockSeed:seed};
-  assert.equal(orderFor(s).shell,2);
+  const target=orderFor(s).shell;assert(target>=2&&target<=4);
   const sizes=stockPacks(s).map(p=>SHELL_PACKS[p]);
-  assert.deepEqual([...new Set(sizes)].sort((a,b)=>a-b),[1,3,4,5,6]);
+  assert.deepEqual([...new Set(sizes)].sort((a,b)=>a-b),[1,2,3,4,5,6].filter(size=>size!==target));
   layouts.add(sizes.join(','));
   assert.deepEqual(stockPacks({...s,screen:4}),stockPacks(s));
  }
  assert(layouts.size>20);
+});
+
+
+test('stage profiles grow, quantity seeds vary, and each guest uses only chosen kinds',()=>{
+ const expected=[[2,4,[1,1,1]],[2,5,[1,1,2]],[3,5,[1,2,3]],[3,6,[2,2,3]],[4,6,[2,3,3]],[4,6,[3,3,3]]];
+ for(let stage=0;stage<expected.length;stage++)for(let guest=0;guest<3;guest++){
+  const quantities=new Set(),compositions=new Set();
+  for(let seed=0;seed<100;seed++){
+   const s={...start(ITEM_KINDS),completed:guest,totalServed:stage*3+guest,stockSeed:seed};
+   const order=orderFor(s),d=orderDifficulty(s);
+   assert.equal(d.min,expected[stage][0]);assert.equal(d.max,expected[stage][1]);
+   assert.equal(Object.values(order).filter(Boolean).length,expected[stage][2][guest]);
+   for(const value of Object.values(order))if(value){assert(value>=d.min&&value<=d.max);quantities.add(value);}
+   compositions.add(ITEM_KINDS.filter(k=>order[k]>0).join(','));
+   assert(Object.values(order).filter(n=>n===6).length<=1);
+  }
+  assert.equal(quantities.size,expected[stage][1]-expected[stage][0]+1);assert(compositions.size>1);
+ }
+});
+
+test('consecutive guests avoid repeated quantities and ascending runs even across stage summaries and home returns',()=>{
+ for(let seed=0;seed<50;seed++){
+  let s=createInitialState();const history=[];
+  for(let served=0;served<18;served++){
+   const kinds=unlockedKinds(served).slice();
+   s=begin(s,kinds);s={...s,stockSeed:seed*100+served};
+   const order=orderFor(s),last=history.at(-1),previous=history.at(-2);
+   if(last){assert.notDeepEqual(order,last);for(const kind of kinds)if(order[kind]&&last[kind])assert.notEqual(order[kind],last[kind]);}
+   if(served<3&&previous)assert(!(previous.shell+1===last.shell&&last.shell+1===order.shell));
+   if(served===4)assert.notDeepEqual(kinds.filter(k=>order[k]>0),kinds.filter(k=>last[k]>0),'stage two guest switches kinds');
+   const reward=advance(handOver(exact(s)));
+   assert.deepEqual(orderFor(reward),order);assert.deepEqual(orderFor(orderReviewState(reward)),order);
+   history.push(order);const saved=completedOrdersFor(reward);assert.deepEqual(saved,history.slice(-2));
+   s=advance(reward);if(s.screen===24)s=advance(s);
+   assert.deepEqual(s.previousOrders,history.slice(-2));
+   // Same session home/restart initialization carries recent completed orders.
+   assert.deepEqual(createInitialState(s.totalServed,saved).previousOrders,s.previousOrders);
+  }
+ }
+});
+
+test('session store retains the last completed orders and rejects stale progress updates',()=>{
+ useAquariumStore.setState({totalServed:0,previousOrders:[]});
+ const s=begin(createInitialState(),['shell']),reward=advance(handOver(exact(s)));
+ const history=completedOrdersFor(reward);
+ useAquariumStore.getState().remember(1,history);
+ useAquariumStore.getState().remember(0,[]);
+ const saved=useAquariumStore.getState();assert.equal(saved.totalServed,1);assert.deepEqual(saved.previousOrders,history);
+ const next=begin(createInitialState(saved.totalServed,saved.previousOrders),['shell']);
+ assert.notEqual(orderFor(next).shell,history[0].shell);
+ useAquariumStore.setState({totalServed:0,previousOrders:[]});
 });

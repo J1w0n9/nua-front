@@ -1,5 +1,5 @@
 import { ItemSelection } from './ItemSelection';
-import { ORDER_INVITE, ORDER_RETURN, ITEM_SELECTION, SELECTION_CLOSE } from './game';
+import { ORDER_INVITE, ORDER_RETURN, ITEM_SELECTION, SELECTION_CLOSE, ITEM_KINDS } from './game';
 import { StockCompartments } from './StockCompartments';
 import { Button } from './Button';
 import { UnlockReward } from './UnlockReward';
@@ -140,7 +140,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
           const target = floorSlotAt(dropX, dropY);
           if (target !== null && target !== index) { dispatch({ type: 'move-floor', from: index, to: target }); setChosenSlot(target); }
         }} />)}
-        <PictureHint kinds={state.kinds} compact mode={count > 0 ? "checkout" : "combine"} style={at(15, 565, 205, 55)} />
+        <PictureHint kinds={ITEM_KINDS.filter(kind => order[kind] > 0)} compact mode={count > 0 ? "checkout" : "combine"} style={at(15, 565, 205, 55)} />
         {shelfSlots(stockPacks(state)).map(slot => { const index = slot.index; const remaining = availablePack(state, index).length; return remaining > 0 && <DraggablePack key={`shelf-${index}`} rect={slot} separated stock items={availablePack(state, index)} label={`${ITEM_NAMES[itemKind(availablePack(state, index)[0])]} 묶음 ${index + 1}, ${remaining}개 바닥에 놓기`} count={remaining} scale={scale} onDrag={n => setDragSource(n ? 'shelf' : null)} onTap={() => {}} onDrop={(dropX, dropY) => { const target = floorSlotAt(dropX, dropY); if (target !== null) { dispatch({ type: 'stage-pack', pack: index, slot: target }); setChosenSlot(target); } }} />; })}
 
       </> : <>
@@ -153,7 +153,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
         <View pointerEvents="none" style={at(29, 425)}><Register /></View>
         <Animated.View testID="customer-entrance" pointerEvents="none" style={[StyleSheet.absoluteFill, entrance.actorStyle]}><View testID="shell-customer-shadow" pointerEvents="none" style={at(227, 563, 115, 15)}><GroundShadow width={115} height={15} /></View>
         <View testID="shell-delivery-target" pointerEvents="none" style={at(customer.x, customer.y, customer.w, customer.h)}><View style={at(-30, -20)}><CustomerReaction customerIndex={customerIndexFor(state)} reaction={correction ? 'retry' : success ? 'correct' : 'idle'} preview={preview} width={205} height={240} /></View></View></Animated.View>
-        {scene >= 5 && scene < 24 && !correction && !success && <View style={[at(177, 231, 185, 100), styles.thought]}><ItemCounts counts={order} size={state.kinds.length > 3 ? 30 : 42} /><View style={styles.thoughtDot} /></View>}
+        {scene >= 5 && scene < 24 && !correction && !success && <View style={[at(177, 231, 185, 100), styles.thought]}><ItemCounts counts={order} size={Object.values(order).filter(Boolean).length > 3 ? 30 : 42} /><View style={styles.thoughtDot} /></View>}
         {(correction || success) && <OrderFeedback key={`feedback-${scene}`} items={state.selected} order={order} preview={preview} />}
         {scene === 6 && <View pointerEvents="none" style={at(145, 520)}><BasketArt count={0} width={120} height={87} /></View>}
         {(scene === 3 || scene === 4) && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#123D7755' }]} />}
@@ -163,7 +163,7 @@ export function FruitStoreBoard({ state, scale, preview, dispatch, onExit, onOrd
           if (containsPoint(customer, x, y)) dispatch({ type: 'deliver' });
           else if (x < 100 && y < 360) dispatch({ type: 'shelf' });
         }}><BasketArt count={count} items={state.selected} width={120} height={87} /></DraggablePack> : scene >= 11 && scene <= 23 && <MovingBasket key={`basket-${scene}`} x={scene >= 13 ? 230 : 145} y={scene >= 13 ? 459 : 520} fromX={scene === 11 ? -120 : scene === 13 ? 145 : 230} fromY={scene === 11 || scene === 13 ? 520 : 459} preview={preview} duration={BASKET_MOVE_MS}><BasketArt count={count} items={state.selected} width={120} height={87} /></MovingBasket>}
-        {scene === 12 && <PictureHint kinds={state.kinds} mode="deliver" compact style={at(85, 650, 215, 78)} />}
+        {scene === 12 && <PictureHint kinds={ITEM_KINDS.filter(kind => order[kind] > 0)} mode="deliver" compact style={at(85, 650, 215, 78)} />}
         {(correction || success) && <>
           <View style={[at(54, 571, 282, 76), styles.comparison]}><View><ShellPack count={count} items={state.selected} width={73} height={56} /></View><Text style={[styles.equal, { color: correction ? '#FF3157' : '#25B87C' }]}>{correction ? '≠' : '='}</Text><ShellPack count={target} items={requestedItems} width={95} height={56} separated /></View>
 

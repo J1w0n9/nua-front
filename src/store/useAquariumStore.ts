@@ -1,7 +1,9 @@
 import { create } from 'zustand';
+import type { Counts } from '@/games/fruitstore/game';
 
-// Like the other game stores, keep progress when returning home during this app session.
-export const useAquariumStore = create<{ totalServed: number; remember: (count: number) => void }>((set) => ({
+// Session-only progress, including recent orders to avoid repeats after returning home.
+export const useAquariumStore = create<{ totalServed: number; previousOrders: Counts[]; remember: (count: number, orders: Counts[]) => void }>((set) => ({
   totalServed: 0,
-  remember: (count) => set(state => ({ totalServed: Math.max(state.totalServed, count) })),
+  previousOrders: [],
+  remember: (count, orders) => set(state => count < state.totalServed ? state : { totalServed: count, previousOrders: orders.map(order => ({ ...order })) }),
 }));

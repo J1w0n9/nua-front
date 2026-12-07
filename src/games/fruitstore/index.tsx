@@ -8,12 +8,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useStageRouter } from '@/hooks/useStageRouter';
 import { useAquariumStore } from '@/store/useAquariumStore';
 import type { GameSceneProps } from '../types';
-import { gameReducer, createInitialState, CUSTOMER_COUNT, REWARD, DEFAULT_KINDS, isShelf, orderFor, orderReviewState, orderItems, describeCounts, describeItems, transitionDelay } from './game';
+import { gameReducer, createInitialState, completedOrdersFor, CUSTOMER_COUNT, REWARD, DEFAULT_KINDS, isShelf, orderFor, orderReviewState, orderItems, describeCounts, describeItems, transitionDelay } from './game';
 import { COLORS, FruitStoreBoard, SCREENS } from './Scene';
 import { WebFruitStoreBoard } from './WebBoard';
 import { WEB_STAGE, isWideShellLayout } from './webLayout';
 import { PORTRAIT } from './portraitLayout';
 import type { Action } from './game';
+import { scheduleSceneTransition } from './sceneTransition';
 
 export function FruitStoreScene(_props: GameSceneProps) {
   const { back } = useStageRouter();
@@ -21,8 +22,8 @@ export function FruitStoreScene(_props: GameSceneProps) {
   const requested = Number(params.screen);
   const preview = Number.isInteger(requested) && requested >= 1 && requested <= SCREENS.length;
   const [previewIndex, setPreviewIndex] = useState(preview ? requested - 1 : 0);
-  const [state, dispatch] = useReducer(gameReducer, useAquariumStore.getState().totalServed, createInitialState);
-  useEffect(() => { if (!preview) useAquariumStore.getState().remember(state.totalServed); }, [state.totalServed, preview]);
+  const [state, dispatch] = useReducer(gameReducer, undefined, () => { const saved = useAquariumStore.getState(); return createInitialState(saved.totalServed, saved.previousOrders); });
+  useEffect(() => { if (!preview) useAquariumStore.getState().remember(state.totalServed, completedOrdersFor(state)); }, [state.totalServed, state.previousOrders, state.screen, preview]);
   const [orderOpen, setOrderOpen] = useState(false);
   const [active, setActive] = useState(AppState.currentState === 'active');
   const { width, height } = useWindowDimensions();
@@ -45,8 +46,7 @@ export function FruitStoreScene(_props: GameSceneProps) {
     if (preview || !active || orderOpen) return;
     const delay = transitionDelay(state.screen);
     if (delay === null) return;
-    const timer = setTimeout(() => dispatch({ type: 'advance', fromScreen: state.screen }), delay);
-    return () => clearTimeout(timer);
+    return scheduleSceneTransition(delay, () => dispatch({ type: 'advance', fromScreen: state.screen }));
   }, [state.screen, preview, active, orderOpen]);
   useEffect(() => {
     if (!preview && isShelf(state.screen)) AccessibilityInfo.announceForAccessibility(`봉지: ${describeItems(state.selected)}. 주문: ${describeCounts(orderFor(state))}.`);
