@@ -36,7 +36,7 @@ async function run(browser, mobile) {
       await button('손님에게 건넬 봉지').waitFor({ timeout: 6000 });
       console.log(`PASS ${mobile ? 'touch' : 'mouse'} ${scenario.name}`);
       if (index < cases.length - 1) {
-        await drag(button('손님에게 건넬 봉지'), button('게임 선택으로 돌아가기'));
+        await drag(button('손님에게 건넬 봉지'), button('수족관 홈으로 돌아가기'));
         await button('봉지 담기 완료').waitFor();
       }
     }

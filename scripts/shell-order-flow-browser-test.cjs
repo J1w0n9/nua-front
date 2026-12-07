@@ -19,6 +19,7 @@ async function run(browser, mobile, reduced = false) {
   });
   try {
     await page.goto((process.env.BASE_URL || 'http://localhost:8082') + '/games/fruitstore');
+    await press(page.getByTestId('aquarium-stage-1'));
     await page.getByTestId('fruitstore-screen-1').waitFor();
     assert.equal(await page.getByTestId('shell-item-selection').count(), 0);
     await page.getByTestId('shop-dialogue-customer').waitFor();

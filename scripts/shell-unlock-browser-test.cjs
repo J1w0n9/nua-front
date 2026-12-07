@@ -24,6 +24,7 @@ async function run(browser,mobile){
  for(const kind of ['clownfish','fish','seaweed'])assert.equal(await card(kind).getAttribute('aria-disabled'),'true');
  await page.screenshot({path:`/private/tmp/nua-unlock-${mobile?'mobile':'web'}-open.png`});
  // A real home round trip preserves unlocks without reload or injected progress.
+ await press(button('수족관 홈으로 돌아가기'));
  await press(button('게임 선택으로 돌아가기'));
  const skip=button('소개 건너뛰고 게임 선택');if(await skip.isVisible())await press(skip);
  await button('다음 게임').waitFor();

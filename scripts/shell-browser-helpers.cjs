@@ -20,6 +20,8 @@ async function session(browser, mobile) {
  };
  const waitSelection=async()=>{
   await page.bringToFront();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="aquarium-home"]')||document.querySelector('[data-testid="shell-item-selection"]'));
+  if(await page.getByTestId('aquarium-home').count())await press(page.getByRole('button',{name:/^\d단계 .* (시작|이어하기),/}).first());
   await page.getByTestId('shell-item-selection').waitFor();
   await page.waitForFunction(()=>document.querySelector('[data-testid="choose-item-shell"]')?.getAttribute('aria-disabled')!=='true');
  };

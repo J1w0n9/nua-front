@@ -79,7 +79,7 @@ export function AquariumEnding({ onHome, onReplay }: { onHome: () => void; onRep
       <Text style={[styles.storyLine, { fontSize: 21, color: '#D4EBE7', marginVertical: 20 }]}>다음에도 함께 놀자!</Text>
       <View style={styles.actions}>
         <EndingButton label="꼬마 수족관 첫 단계부터 다시 시작" onPress={onReplay}>처음부터</EndingButton>
-        <EndingButton label="엔딩에서 게임 선택으로 돌아가기" primary onPress={onHome}>홈으로</EndingButton>
+        <EndingButton label="엔딩에서 수족관 홈으로 돌아가기" primary onPress={onHome}>홈으로</EndingButton>
       </View>
     </ScrollView> : <>
       {reduced === true ? <ScrollView testID="aquarium-ending-static" style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 100, paddingBottom: 110 }}>{story}</ScrollView> : <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
