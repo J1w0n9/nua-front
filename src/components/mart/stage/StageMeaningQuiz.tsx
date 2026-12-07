@@ -5,6 +5,7 @@ import { getMartWordImage } from '@/data/martWordImages';
 import { OceanProgressPill } from '../OceanDecor';
 import { MartImagePlaceholder } from '../MartImagePlaceholder';
 import { FONT } from '@/theme';
+import { StepRetryBubble } from './StepRetryBubble';
 
 interface StageMeaningQuizProps {
   word: string;
@@ -18,12 +19,16 @@ const STEP_COUNT = 5;
 
 export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizProps) {
   const [selected, setSelected] = useState<string | null>(null);
+  // 틀릴 때마다 1씩 올려 오답 말풍선을 새로 띄운다(0이면 아직 틀린 적 없음).
+  const [wrongCount, setWrongCount] = useState(0);
 
   function handleSelect(option: string) {
     setSelected(option);
     if (option === word) {
       onCorrect();
+      return;
     }
+    setWrongCount((count) => count + 1);
   }
 
   return (
@@ -73,7 +78,8 @@ export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizP
                   justifyContent: 'center',
                   backgroundColor: 'white',
                   borderWidth: 3,
-                  borderColor: isSelected ? '#FF8A1F' : '#8FD0FF',
+                  // 고른 보기는 정답이면 주황, 틀렸으면 빨강 테두리로 표시한다.
+                  borderColor: isSelected ? (option === word ? '#FF8A1F' : '#FF5C5C') : '#8FD0FF',
                 }}
               >
                 <Text style={{ fontSize: 20, fontFamily: FONT, color: '#1B3A6B' }}>{option}</Text>
@@ -82,6 +88,7 @@ export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizP
           })}
         </View>
       </View>
+      {wrongCount > 0 ? <StepRetryBubble key={wrongCount} /> : null}
     </>
   );
 }

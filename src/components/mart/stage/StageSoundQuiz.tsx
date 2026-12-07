@@ -4,6 +4,7 @@ import { useMartWordSound } from '@/hooks/useMartWordSound';
 import { OceanSoundButton } from '../OceanCircleButton';
 import { OceanProgressPill } from '../OceanDecor';
 import { FONT } from '@/theme';
+import { StepRetryBubble } from './StepRetryBubble';
 
 interface StageSoundQuizProps {
   word: string;
@@ -17,6 +18,8 @@ const STEP_COUNT = 5;
 
 export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps) {
   const [selected, setSelected] = useState<string | null>(null);
+  // 틀릴 때마다 1씩 올려 오답 말풍선을 새로 띄운다(0이면 아직 틀린 적 없음).
+  const [wrongCount, setWrongCount] = useState(0);
   const playWordSound = useMartWordSound(word);
 
   useEffect(() => {
@@ -27,7 +30,9 @@ export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps
     setSelected(option);
     if (option === word) {
       onCorrect();
+      return;
     }
+    setWrongCount((count) => count + 1);
   }
 
   return (
@@ -54,7 +59,8 @@ export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps
                   justifyContent: 'center',
                   backgroundColor: 'white',
                   borderWidth: 3,
-                  borderColor: isSelected ? '#FF8A1F' : '#8FD0FF',
+                  // 고른 보기는 정답이면 주황, 틀렸으면 빨강 테두리로 표시한다.
+                  borderColor: isSelected ? (option === word ? '#FF8A1F' : '#FF5C5C') : '#8FD0FF',
                 }}
               >
                 <Text style={{ fontSize: 20, fontFamily: FONT, color: '#1B3A6B' }}>{option}</Text>
@@ -63,6 +69,7 @@ export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps
           })}
         </View>
       </View>
+      {wrongCount > 0 ? <StepRetryBubble key={wrongCount} /> : null}
     </>
   );
 }
