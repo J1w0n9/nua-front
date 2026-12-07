@@ -1,3 +1,5 @@
+import { View } from 'react-native';
+import { WalletBadge } from '@/components/WalletBadge';
 import Svg, { Path } from 'react-native-svg';
 import { GameCharacter } from '@/components/GameCharacter';
 import { TopBar, TopBarButton } from '@/components/TopBar';
@@ -20,7 +22,7 @@ export function OceanTopBar({ title, onBack, onPressWordbook }: OceanTopBarProps
       title={title ?? '마트'}
       onBack={onBack ?? back}
       leading={<GameCharacter game="mart" width={52} height={56} />}
-      right={
+      right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><WalletBadge game="mart" />{
         onPressWordbook ? (
           <TopBarButton onPress={onPressWordbook} label="단어장">
             <Svg width={24} height={24} viewBox="0 0 24 24">
@@ -35,7 +37,7 @@ export function OceanTopBar({ title, onBack, onPressWordbook }: OceanTopBarProps
             </Svg>
           </TopBarButton>
         ) : null
-      }
+      }</View>}
     />
   );
 }
