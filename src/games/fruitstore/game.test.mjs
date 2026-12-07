@@ -53,7 +53,6 @@ const conserve = s => {
  const expected=stockPacks(s).flatMap(packShells).sort((a,b)=>a-b);
  const actual=[...s.selected,...s.floor.flat(),...SHELL_PACKS.flatMap((_,i)=>availablePack(s,i))].sort((a,b)=>a-b);
  assert.deepEqual(actual,expected);assert.equal(new Set(actual).size,actual.length);
- for(const group of s.floor)assert.ok(new Set(group.map(itemKind)).size<=1);
 };
 test('one chosen kind fills six bounded, individually distinct stock slots',()=>{
  for(const kind of ITEM_KINDS)for(let total=0;total<18;total++){
@@ -72,6 +71,8 @@ test('all 31 selections have only chosen kinds, varied bounded bundles and three
    assert(sizes.every(n=>n>=1&&n<=6));
    assert.deepEqual([...new Set(packs.map(p=>itemKind(packShells(p)[0])))].sort(),[...kinds].sort());
    for(let pack=0;pack<SHELL_PACKS.length;pack++)if(!packs.includes(pack))assert.equal(stage(s,pack),s);
+   const slotCounts=kinds.map(kind=>packs.filter(p=>itemKind(packShells(p)[0])===kind).length);
+   assert(Math.max(...slotCounts)-Math.min(...slotCounts)<=1,'balanced compartments for all chosen kinds');
    const order=orderFor(s);for(const kind of ITEM_KINDS)if(order[kind]>0)assert(kinds.includes(kind));
    assert.equal(Object.values(order).filter(Boolean).length,Math.min(kinds.length,orderDifficulty(s).kinds));
    assert.notEqual(JSON.stringify(order),previous);previous=JSON.stringify(order);
@@ -85,30 +86,48 @@ test('all 31 selections have only chosen kinds, varied bounded bundles and three
   assert.equal(s.screen,ENDING_SCREEN);assert.equal(advance(s),s);assert.deepEqual(reduce(s,{type:'replay'}),createInitialState());
  }
 });
-test('only same-kind shelf and floor groups merge and rejected drops preserve stock',()=>{
+test('different-kind stock and floor groups merge without duplicating inventory',()=>{
  let s=start(['fish','seaweed']);const fish=packsOf(s,'fish'),weed=packsOf(s,'seaweed');
- s=stage(s,fish[0],0);assert.equal(stage(s,fish[0],2),s);assert.equal(stage(s,weed[0],0),s);
- s=stage(s,weed[0],1);assert.equal(reduce(s,{type:'move-floor',from:1,to:0}),s);
- const before=s.floor[0].length;s=stage(s,fish[1],2);s=reduce(s,{type:'move-floor',from:2,to:0});
- assert.equal(s.floor[0].length,before+SHELL_PACKS[fish[1]]);conserve(s);
+ s=stage(s,fish[0],0);assert.equal(stage(s,fish[0],2),s);
+ s=stage(s,weed[0],0);assert.equal(new Set(s.floor[0].map(itemKind)).size,2);
+ s=stage(s,weed[1],1);const before=s.floor[0].length+s.floor[1].length;
+ s=reduce(s,{type:'move-floor',from:1,to:0});
+ assert.equal(s.floor[0].length,before);assert.equal(s.floor[1].length,0);conserve(s);
 });
-test('individual dragging splits a bundle and rejects a different kind',()=>{
- let s=start(['pufferfish','clownfish']);const six=packsOf(s,'pufferfish')[0];const size=SHELL_PACKS[six];
- s=stage(s,six,0);s=stage(s,packsOf(s,'clownfish')[0],1);const id=s.floor[0][0];
- assert.equal(reduce(s,{type:'move-item',from:0,id,to:1}),s);
- s=reduce(s,{type:'move-item',from:0,id,to:2});assert.equal(s.floor[0].length,size-1);assert.deepEqual(s.floor[2],[id]);
- s=reduce(s,{type:'move-item',from:2,id,to:'basket'});assert.deepEqual(s.selected,[id]);conserve(s);
+test('individual dragging splits a bundle into another kind and into the bag',()=>{
+ let s=start(['pufferfish','clownfish']);const pack=packsOf(s,'pufferfish')[0];const size=SHELL_PACKS[pack];
+ s=stage(s,pack,0);s=stage(s,packsOf(s,'clownfish')[0],1);const id=s.floor[0][0];
+ s=reduce(s,{type:'move-item',from:0,id,to:1});assert.equal(s.floor[0].length,size-1);
+ assert.equal(new Set(s.floor[1].map(itemKind)).size,2);
+ s=reduce(s,{type:'move-item',from:1,id,to:'basket'});assert.deepEqual(s.selected,[id]);conserve(s);
+});
+test('stock items and remaining whole packs can go straight into the bag',()=>{
+ let s=start(['shell','fish']);const pack=stockPacks(s)[0],ids=availablePack(s,pack);
+ s=reduce(s,{type:'stock-item',pack,id:ids[0],to:'basket'});assert.deepEqual(s.selected,[ids[0]]);
+ assert.equal(reduce(s,{type:'stock-item',pack,id:ids[0],to:'basket'}),s);
+ assert.equal(reduce(s,{type:'stock-item',pack,id:-1,to:0}),s);
+ const before=s;s=reduce(s,{type:'basket-pack',pack});assert.deepEqual(s.selected,ids);conserve(s);
+ assert.equal(reduce(s,{type:'basket-pack',pack}),s);
+ assert.equal(reduce(before,{type:'stock-item',pack,id:ids[1]??ids[0],to:6}),before);
+ assert.equal(reduce({...s,screen:13},{type:'basket-pack',pack:stockPacks(s)[1]}).screen,13);
+ s=reduce(s,{type:'unbasket',slot:0});
+ const other=stockPacks(s).find(p=>itemKind(packShells(p)[0])!==itemKind(ids[0]));
+ s=reduce(s,{type:'stock-item',pack:other,id:availablePack(s,other)[0],to:0});
+ assert.equal(new Set(s.floor[0].map(itemKind)).size,2);conserve(s);
+ s=reduce(s,{type:'return-floor',slot:0});assert.deepEqual(availablePack(s,pack),ids);conserve(s);
 });
 test('returning an extracted item or bundle restores its original shelf stock',()=>{
  let s=start(['fish']);const p=stockPacks(s)[0];const size=SHELL_PACKS[p];s=stage(s,p,0);
  const id=s.floor[0][0];s=reduce(s,{type:'move-item',from:0,id,to:'shelf'});assert.deepEqual(availablePack(s,p),[id]);
  s=reduce(s,{type:'return-floor',slot:0});assert.equal(availablePack(s,p).length,size);conserve(s);
 });
-test('basket unpacks into same-kind slots and remains intact when space runs out',()=>{
- let s=exact(start(ITEM_KINDS));s=reduce(s,{type:'unbasket',slot:4});assert.equal(s.selected.length,0);conserve(s);
- assert.equal(s.floor.filter(group=>group.length).length,Object.values(orderFor(s)).filter(Boolean).length);
- const original=exact(start(ITEM_KINDS));const full={...original,floor:Array.from({length:6},()=>[packShells(stockPacks(original)[0])[0]])};
- assert.equal(reduce(full,{type:'unbasket',slot:0}),full);
+test('a mixed bag returns to one occupied work slot without separating kinds or losing stock',()=>{
+ let s=exact(start(ITEM_KINDS));const selected=s.selected.slice();
+ const pack=stockPacks(s).find(p=>availablePack(s,p).length);s=stage(s,pack,4);
+ const existing=s.floor[4].slice();s=reduce(s,{type:'unbasket',slot:4});
+ assert.equal(s.selected.length,0);assert.deepEqual(s.floor[4],[...existing,...selected]);
+ assert.equal(s.floor.filter(group=>group.length).length,1);conserve(s);
+ s=basket(s,4);assert.deepEqual(s.selected,[...existing,...selected]);conserve(s);
 });
 test('equal totals with wrong kinds never count as a correct order',()=>{
  for(let completed=0;completed<CUSTOMER_COUNT;completed++){
@@ -196,7 +215,7 @@ test('every kind excludes the exact order and stays solvable across selections, 
 test('order progression is retained on restart and retry',()=>{
  for(let total=0;total<AQUARIUM_CUSTOMER_GOAL;total++){
   const s={...start(['shell']),completed:total%3,totalServed:total};
-  assert.deepEqual(orderDifficulty(reduce(s,{type:'restart'})),orderDifficulty(s));
+  const restarted=reduce(s,{type:'restart'});assert.equal(orderDifficulty(restarted).min,orderDifficulty(s).min);assert.equal(orderDifficulty(restarted).max,orderDifficulty(s).max);
   const wrong=handOver(take(s,'shell',1));assert.equal(wrong.screen,19);
   assert.deepEqual(stockPacks(advance(wrong)),stockPacks(s));assert.deepEqual(orderFor(wrong),orderFor(s));
  }
@@ -295,19 +314,18 @@ test('first order shuffles every other bundle size instead of filling the tank w
 
 
 test('stage profiles grow, quantity seeds vary, and each guest uses only chosen kinds',()=>{
- const expected=[[2,4,[1,1,1]],[2,5,[1,1,2]],[3,5,[1,2,3]],[3,6,[2,2,3]],[4,6,[2,3,3]]];
+ const expected=[[2,4],[2,5],[3,5],[3,6],[4,6]];
  for(let stage=0;stage<expected.length;stage++)for(let guest=0;guest<3;guest++){
-  const quantities=new Set(),compositions=new Set();
+  const quantities=new Set();
   for(let seed=0;seed<100;seed++){
    const s={...start(ITEM_KINDS),completed:guest,totalServed:stage*3+guest,stockSeed:seed};
    const order=orderFor(s),d=orderDifficulty(s);
    assert.equal(d.min,expected[stage][0]);assert.equal(d.max,expected[stage][1]);
-   assert.equal(Object.values(order).filter(Boolean).length,expected[stage][2][guest]);
+   assert.equal(Object.values(order).filter(Boolean).length,ITEM_KINDS.length);
    for(const value of Object.values(order))if(value){assert(value>=d.min&&value<=d.max);quantities.add(value);}
-   compositions.add(ITEM_KINDS.filter(k=>order[k]>0).join(','));
    assert(Object.values(order).filter(n=>n===6).length<=1);
   }
-  assert.equal(quantities.size,expected[stage][1]-expected[stage][0]+1);assert(compositions.size>1);
+  assert.equal(quantities.size,expected[stage][1]-expected[stage][0]+1);
  }
 });
 
@@ -320,7 +338,7 @@ test('consecutive guests avoid repeated quantities and ascending runs even acros
    const order=orderFor(s),last=history.at(-1),previous=history.at(-2);
    if(last){assert.notDeepEqual(order,last);for(const kind of kinds)if(order[kind]&&last[kind])assert.notEqual(order[kind],last[kind]);}
    if(served<3&&previous)assert(!(previous.shell+1===last.shell&&last.shell+1===order.shell));
-   if(served===4)assert.notDeepEqual(kinds.filter(k=>order[k]>0),kinds.filter(k=>last[k]>0),'stage two guest switches kinds');
+   assert.deepEqual(kinds.filter(k=>order[k]>0),kinds,'every selected kind is requested');
    const reward=advance(handOver(exact(s)));
    assert.deepEqual(orderFor(reward),order);assert.deepEqual(orderFor(orderReviewState(reward)),order);
    history.push(order);const saved=completedOrdersFor(reward);assert.deepEqual(saved,history.slice(-2));

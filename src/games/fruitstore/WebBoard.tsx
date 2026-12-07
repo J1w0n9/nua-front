@@ -9,11 +9,11 @@ import { PictureHint } from './PictureHint';
 import { GameText as Text } from '@/components/GameText';
 import { useCheckoutMotion, useCustomerEntrance, MovingBasket, CustomerReaction } from './GameMotion';
 import { OrderPresentation } from './OrderPresentation';
-import { orderFor, describeItems, ITEM_NAMES, itemKind } from './game';
+import { orderFor, describeItems } from './game';
 import { useState } from 'react';
 import { Animated, Pressable, View, type ViewStyle } from 'react-native';
-import { availablePack, CUSTOMER_COUNT, isShelf, isSuccess, type Action, type State } from './game';
-import { Button, DraggablePack, Header } from './Scene';
+import { CUSTOMER_COUNT, isShelf, isSuccess, type Action, type State } from './game';
+import { Button, DraggablePack, Header, StockPack } from './Scene';
 import { BasketArt, Character, Coin, GroundShadow, CounterArt, Register, AquariumArt, ShellPack, ItemCounts } from './PortraitArt';
 import { OrderFeedback } from './OrderFeedback';
 import { containsPoint } from './interaction';
@@ -63,7 +63,7 @@ export function WebFruitStoreBoard({ state, scale, preview, dispatch, onExit, on
         else { const slot = webFloorSlotAt(x, y); if (slot !== null && slot !== index) { dispatch({ type: 'move-floor', from: index, to: slot }); setChosenSlot(slot); } }
       }} />)}
       <PictureHint kinds={ITEM_KINDS.filter(kind => order[kind] > 0)} mode={count > 0 ? "checkout" : "combine"} style={at(555, 235, 315, 125)} />
-      {webPacks(stockPacks(state)).map(slot => { const index = slot.index; const remaining = availablePack(state, index).length; return remaining > 0 && <DraggablePack key={`pack-${index}`} rect={slot} separated stock items={availablePack(state, index)} label={`${ITEM_NAMES[itemKind(availablePack(state, index)[0])]} 묶음 ${index + 1}, ${remaining}개 바닥에 놓기`} count={remaining} scale={scale} onTap={() => {}} onDrag={drag} onDrop={(x, y) => { const floor = webFloorSlotAt(x, y); if (floor !== null) { dispatch({ type: 'stage-pack', pack: index, slot: floor }); setChosenSlot(floor); } }} />; })}
+      {webPacks(stockPacks(state)).map(slot => <StockPack key={slot.index} state={state} slot={slot} scale={scale} dispatch={dispatch} basket={WEB_BASKET} floorAt={webFloorSlotAt} onChoose={setChosenSlot} onDrag={drag} />)}
     </> : <>
       <View pointerEvents="none" testID="shell-counter-cashier" style={at(345, 255, 180, 210)}><Character kind="cashier" width={180} height={210} /></View>
       <View pointerEvents="none" style={at(290, 430)}><CounterArt width={350} height={130} /></View>

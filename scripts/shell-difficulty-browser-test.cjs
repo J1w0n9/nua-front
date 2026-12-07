@@ -11,7 +11,7 @@ const out=path.join(require('node:os').tmpdir(),'nua-shell-difficulty');fs.mkdir
   for(let customer=0;customer<3;customer++){
    if(customer)await chooseForCustomer(['pufferfish','clownfish']);
    const order=await readOrder();const total=Object.values(order).reduce((a,b)=>a+b,0);
-   assert(Object.keys(order).every(kind=>['pufferfish','clownfish'].includes(kind)));assert.equal(Object.keys(order).length,customer===0?1:2);
+   assert(Object.keys(order).every(kind=>['pufferfish','clownfish'].includes(kind)));assert.equal(Object.keys(order).length,2);
    const icons=await stock().locator('[data-testid="sea-item-image"]').evaluateAll(es=>es.map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height})));
    assert(icons.every(r=>r.w>=(mobile?33:49)*.99&&r.h>=(mobile?33:49)*.99));
    assert.equal(await page.locator('[data-testid^="shop-swimming-fish-"]').count(),0);
@@ -24,6 +24,6 @@ const out=path.join(require('node:os').tmpdir(),'nua-shell-difficulty');fs.mkdir
    await deliver();await page.getByTestId('order-feedback-correct').waitFor();await page.getByTestId('fruitstore-screen-24').waitFor();assert.equal(await page.getByTestId('shellstore-coins').innerText(),String((customer+1)*3));
    console.log(`PASS ${mobile?'touch':'mouse'} customer ${customer+1}: ${total} items, large art, visible water bag, correct delivery`);
   }
-  await page.getByTestId('fruitstore-screen-25').waitFor();assert.deepEqual(errors,[]);await page.close();
+  await page.getByTestId('aquarium-home').waitFor();assert.deepEqual(errors,[]);await page.close();
  }));}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
