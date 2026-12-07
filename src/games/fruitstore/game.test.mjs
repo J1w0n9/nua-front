@@ -147,36 +147,27 @@ test('stock shuffles between visits and customers but stays fixed throughout one
  assert(orders.size>50,'visits use many different permutations');
 });
 
-test('all selection combinations are solvable at every difficulty with no shortcuts',()=>{
- for(let total=0;total<21;total++)for(let mask=1;mask<32;mask++){
+test('every kind excludes the exact order and stays solvable across selections, progress and random seeds',()=>{
+ for(let total=0;total<21;total++)for(let mask=1;mask<32;mask++)for(let seed=0;seed<12;seed++){
   const kinds=ITEM_KINDS.filter((_,i)=>mask&(1<<i));
-  const s={...start(kinds),completed:total%3,totalServed:total};
-  const challenge=challengeFor(s),packs=stockPacks(s),focus=packsOf(s,challenge.kind),sizes=focus.map(p=>SHELL_PACKS[p]);
+  const s={...start(kinds),completed:total%3,totalServed:total,stockSeed:seed};
+  const packs=stockPacks(s),order=orderFor(s);
   assert.equal(packs.length,6);assert.equal(new Set(packs).size,6);
-  assert(packs.every(p=>SHELL_PACKS[p]>=1&&SHELL_PACKS[p]<=6));
-  let minWhole=Infinity;
-  for(let subset=1;subset<(1<<sizes.length);subset++){
-   const selected=sizes.filter((_,i)=>subset&(1<<i));
-   if(selected.reduce((a,b)=>a+b,0)===challenge.target)minWhole=Math.min(minWhole,selected.length);
+  for(const pack of packs){
+   assert(SHELL_PACKS[pack]>=1&&SHELL_PACKS[pack]<=6);
+   assert.notEqual(SHELL_PACKS[pack],order[itemKind(packShells(pack)[0])]);
   }
-  if(challenge.mode==='match')assert.equal(minWhole,1);
-  if(challenge.mode==='merge-two'){assert.equal(minWhole,2);assert(sizes.every(n=>n<challenge.target));}
-  if(challenge.mode==='merge-three'){assert.equal(minWhole,3);assert(sizes.every(n=>n<challenge.target));}
-  if(challenge.mode==='split'){assert.equal(minWhole,Infinity);assert(sizes.every(n=>n>challenge.target));}
-  if(challenge.mode==='split-merge'){assert.equal(minWhole,Infinity);assert(sizes.every(n=>n<challenge.target));assert(sizes[0]+sizes[1]>challenge.target);}
   const solved=exact(s);conserve(solved);assert.equal(handOver(solved).screen,14);
-  const reward=advance(handOver(solved));assert.deepEqual(orderFor(reward),orderFor(s));assert.deepEqual(stockPacks(reward),packs);
-  assert.deepEqual(orderFor(orderReviewState(reward)),orderFor(s));
-  assert.equal(customerIndexFor(orderReviewState(reward)),customerIndexFor(s));
+  const reward=advance(handOver(solved));assert.deepEqual(orderFor(reward),order);
+  assert.deepEqual(stockPacks(reward),packs);assert.deepEqual(stockPacks(advance(handOver(take(s,kinds[0],1)))),packs);
+  assert.deepEqual(orderFor(orderReviewState(reward)),order);
  }
 });
 
-test('progress requires success and does not reset difficulty on restart or retry',()=>{
- const modes=['match','merge-two','merge-two','split','split','split','merge-three','merge-three','merge-three','split-merge'];
- for(let total=0;total<modes.length;total++){
+test('order progression is retained on restart and retry',()=>{
+ for(let total=0;total<21;total++){
   const s={...start(['shell']),completed:total%3,totalServed:total};
-  assert.equal(challengeFor(s).mode,modes[total]);
-  assert.equal(challengeFor(reduce(s,{type:'restart'})).mode,modes[total]);
+  assert.equal(challengeFor(reduce(s,{type:'restart'})).target,challengeFor(s).target);
   const wrong=handOver(take(s,'shell',1));assert.equal(wrong.screen,19);
   assert.deepEqual(stockPacks(advance(wrong)),stockPacks(s));assert.deepEqual(orderFor(wrong),orderFor(s));
  }
@@ -257,4 +248,17 @@ test('every guest greets before receiving a blank selection notebook and returns
  s=advance(s);assert.equal(s.screen,0);assert.deepEqual(s.kinds,[]);
  s=begin(s,['shell']);assert.deepEqual(s.kinds,['shell']);assert.equal(orderFor(s).pufferfish,0);
  assert.equal(s.totalServed,4);
+});
+
+test('first order shuffles every other bundle size instead of filling the tank with singles',()=>{
+ const layouts=new Set();
+ for(let seed=0;seed<100;seed++){
+  const s={...begin(createInitialState(),['shell']),stockSeed:seed};
+  assert.equal(orderFor(s).shell,2);
+  const sizes=stockPacks(s).map(p=>SHELL_PACKS[p]);
+  assert.deepEqual([...new Set(sizes)].sort((a,b)=>a-b),[1,3,4,5,6]);
+  layouts.add(sizes.join(','));
+  assert.deepEqual(stockPacks({...s,screen:4}),stockPacks(s));
+ }
+ assert(layouts.size>20);
 });

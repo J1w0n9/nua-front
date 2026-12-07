@@ -53,30 +53,15 @@ export type State = {
 /** Reward screens still show the order just completed, not the next customer's order. */
 export const customerIndexFor = (state: Pick<State, 'screen' | 'completed'>) => Math.min(CUSTOMER_COUNT - 1, Math.max(0, state.completed - (state.screen >= 23 ? 1 : 0)));
 type OrderState = Pick<State, 'screen' | 'completed'> & Partial<Pick<State, 'kinds' | 'totalServed'>>;
-export type ChallengeMode = 'match' | 'merge-two' | 'split' | 'merge-three' | 'split-merge';
 /** Rewards have already incremented totalServed, but must keep the solved puzzle. */
 export const servedForOrder = (state: OrderState) => Math.max(0, (state.totalServed ?? state.completed) - (state.screen >= 23 ? 1 : 0));
-export function challengeFor(state: OrderState): { kind: ItemKind; mode: ChallengeMode; target: number; sizes: number[] } {
+export function challengeFor(state: OrderState): { kind: ItemKind; target: number } {
   const served = servedForOrder(state);
   const customer = customerIndexFor(state);
   const kinds = state.kinds?.length ? state.kinds : DEFAULT_KINDS;
   const kind = kinds[customer % kinds.length];
-  if (served === 0) return { kind, mode: 'match', target: 2, sizes: [2, 1, 3, 4, 5, 6] };
-  if (served < 3) return { kind, mode: 'merge-two', target: customer + 2, sizes: customer === 1 ? [1, 2] : [1, 3, 2] };
-  if (served < 6) {
-    const target = customer + 2;
-    return { kind, mode: 'split', target, sizes: Array.from({ length: 6 - target }, (_, i) => target + 1 + i) };
-  }
-  if (served < 9) {
-    const target = customer + 4;
-    // Normally at most three kinds are unlocked here. Also keep imported or
-    // preview states with five kinds solvable within the six display slots.
-    if (kinds.length > 4) return { kind, mode: 'merge-two', target, sizes: [target - 2, 2] };
-    return { kind, mode: 'merge-three', target, sizes: customer === 0 ? [2, 1, 1] : customer === 1 ? [2, 2, 1] : [2, 2, 2] };
-  }
-  const size = served < 12 ? [2, 3, 3][customer] : [3, 4, 4][customer];
-  const target = served < 12 ? size * 2 - 1 : [4, 5, 6][customer];
-  return { kind, mode: 'split-merge', target, sizes: [size, size] };
+  const target = served < 6 ? customer + 2 : served < 9 ? customer + 4 : served < 12 ? [3, 5, 5][customer] : [4, 5, 6][customer];
+  return { kind, target };
 }
 export const orderFor = (state: OrderState): Counts => {
   const challenge = challengeFor(state);
@@ -115,18 +100,31 @@ export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' |
   if (!state.kinds.length) return [];
   const order = orderFor(state);
   const challenge = challengeFor(state);
+  let random = (state.stockSeed ^ Math.imul(servedForOrder(state) + 1, 0x9e3779b9)) >>> 0;
+  const nextRandom = () => {
+    random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
+    return random / 4294967296;
+  };
+  const shuffle = <T,>(values: T[]): T[] => {
+    for (let i = values.length - 1; i > 0; i--) {
+      const j = Math.floor(nextRandom() * (i + 1));
+      [values[i], values[j]] = [values[j], values[i]];
+    }
+    return values;
+  };
   const bundles: { kind: ItemKind; size: number }[] = [];
-  // Other chosen kinds get an exact bundle, leaving room for one focused
-  // combining/splitting problem. Learning operations does not require reading
-  // more kinds or larger numbers at the same time.
-  for (const kind of state.kinds) if (kind !== challenge.kind) bundles.push({ kind, size: order[kind] });
-  const required = challenge.mode === 'merge-three' ? 3 : challenge.mode === 'merge-two' || challenge.mode === 'split-merge' ? 2 : 1;
-  for (const size of challenge.sizes.slice(0, required)) bundles.push({ kind: challenge.kind, size });
-  while (bundles.length < 6) {
-    // A fourth 2-pack would shortcut the 2+1+1 exercise, so its spare bundles
-    // are singles. Later challenges may offer several equally valid answers.
-    const size = challenge.mode === 'merge-three' && challenge.target === 4 ? 1 : challenge.sizes[(bundles.length - state.kinds.length + 1) % challenge.sizes.length];
-    bundles.push({ kind: challenge.kind, size });
+  for (const kind of state.kinds) {
+    const target = order[kind];
+    const slots = kind === challenge.kind ? 7 - state.kinds.length : 1;
+    const allowed = [1, 2, 3, 4, 5, 6].filter(size => size !== target);
+    // A kind with one slot must be splittable on its own. Its order is at most
+    // three, so several larger sizes remain available for random selection.
+    const options = shuffle(slots === 1 ? allowed.filter(size => size > target) : allowed);
+    const sizes = Array.from({ length: slots }, (_, i) => options[i % options.length]);
+    // Multi-slot orders can merge or split. Keep enough stock even if a shuffle
+    // starts with small sizes (for example 1+2 for a six-item order).
+    if (sizes.reduce((sum, size) => sum + size, 0) < target) sizes[0] = Math.max(...allowed);
+    for (const size of sizes) bundles.push({ kind, size });
   }
   const used = new Set<number>();
   const packs = bundles.map(({ kind, size }) => {
@@ -135,13 +133,7 @@ export function stockPacks(state: Pick<State, 'kinds' | 'completed' | 'screen' |
     used.add(pack);
     return pack;
   });
-  let random = (state.stockSeed ^ Math.imul(servedForOrder(state) + 1, 0x9e3779b9)) >>> 0;
-  for (let i = packs.length - 1; i > 0; i--) {
-    random = (Math.imul(random, 1664525) + 1013904223) >>> 0;
-    const j = Math.floor(random / 4294967296 * (i + 1));
-    [packs[i], packs[j]] = [packs[j], packs[i]];
-  }
-  return packs;
+  return shuffle(packs);
 }
 export const availablePack = (state: State, pack: number) => {
   if (!Number.isInteger(pack) || pack < 0 || pack >= SHELL_PACKS.length || !stockPacks(state).includes(pack)) return [];

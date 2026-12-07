@@ -6,10 +6,11 @@ async function run(browser, mobile) {
   const { page, errors, button, press, stock, spot, floor, basket, drag, readOrder, deliver, chooseForCustomer } = await session(browser, mobile);
   try {
   await page.goto((process.env.BASE_URL || 'http://localhost:8082') + '/games/fruitstore');
-  for (let served = 0; served < 13; served++) {
+  for (let served = 0; served < Number(process.env.CUSTOMER_LIMIT || 13); served++) {
     await chooseForCustomer(Object.keys(names).slice(0, Math.min(5, 1 + Math.floor(served / 3))));
     const order = await readOrder();
     assert.equal(await page.locator('[data-testid^="aquarium-compartment-"]').count(), 6);
+    if (served === 0) await page.screenshot({ path: `/private/tmp/nua-random-stock-${mobile ? 'mobile' : 'web'}.png` });
     let merges = 0, splits = 0;
     for (const [kind, quantity] of Object.entries(order)) {
       // Read visible stock, then choose the fewest bundles that can satisfy the
@@ -17,6 +18,8 @@ async function run(browser, mobile) {
       const options = await stock(kind).all();
       const labels = await Promise.all(options.map(el => el.getAttribute('aria-label')));
       const sizes = labels.map(label => Number(label.match(/, (\d+)개/)[1]));
+      if (served === 0) assert.deepEqual([...new Set(sizes)].sort((a, b) => a - b), [1, 3, 4, 5, 6]);
+      assert(sizes.every(size => size !== quantity), `no exact ${kind} bundle for order ${quantity}`);
       let plan, best = Infinity;
       for (let mask = 1; mask < 1 << sizes.length; mask++) {
         const indices = sizes.map((_, i) => i).filter(i => mask & (1 << i));
@@ -40,12 +43,8 @@ async function run(browser, mobile) {
       assert.match(await basket().getAttribute('aria-label'), new RegExp(`${names[kind]} ${quantity}개`));
       if (await floor(1).count()) await drag(floor(1), page.getByTestId('shell-stock-shelf'), true);
     }
-    if (served === 0) { assert.equal(merges, 0); assert.equal(splits, 0); }
-    if (served === 1 || served === 2) { assert(merges >= 1); assert.equal(splits, 0); }
-    if (served >= 3 && served < 6) { assert.equal(merges, 0); assert(splits >= 1); }
-    if (served >= 6 && served < 9) { assert(merges >= 2); assert.equal(splits, 0); }
-    if (served >= 9) { assert(merges >= 1); assert(splits >= (served >= 12 ? 2 : 1)); }
-    if ([1, 3, 6, 9, 12].includes(served)) await page.screenshot({ path: `/private/tmp/nua-operations-${mobile ? 'mobile' : 'web'}-${served}.png` });
+    assert(merges + splits > 0, 'every order requires combining or splitting');
+    if (served === 0) await page.screenshot({ path: `/private/tmp/nua-no-exact-${mobile ? 'mobile' : 'web'}.png` });
     await deliver();
     await page.getByTestId('order-feedback-correct').waitFor();
     await page.getByTestId('fruitstore-screen-24').waitFor();
@@ -64,6 +63,6 @@ async function run(browser, mobile) {
 
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH });
-  try { await Promise.all([run(browser, false), run(browser, true)]); }
+  try { await run(browser, false); await run(browser, true); }
   finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
