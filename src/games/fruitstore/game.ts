@@ -31,6 +31,17 @@ export const packShells = (pack: number): number[] => {
 export const CUSTOMER_COUNT = 3;
 export const AQUARIUM_STAGE_COUNT = 5;
 export const AQUARIUM_CUSTOMER_GOAL = AQUARIUM_STAGE_COUNT * CUSTOMER_COUNT;
+/** The home map uses the furthest cleared customer, never the replay's local position. */
+export function aquariumStages(totalServed: number) {
+  const served = Number.isSafeInteger(totalServed) ? Math.max(0, Math.min(AQUARIUM_CUSTOMER_GOAL, totalServed)) : 0;
+  return Array.from({ length: AQUARIUM_STAGE_COUNT }, (_, index) => ({
+    stage: index + 1,
+    kind: ITEM_KINDS[index],
+    completed: Math.max(0, Math.min(CUSTOMER_COUNT, served - index * CUSTOMER_COUNT)),
+    unlocked: served >= index * CUSTOMER_COUNT,
+    startAt: served >= (index + 1) * CUSTOMER_COUNT ? index * CUSTOMER_COUNT : Math.max(served, index * CUSTOMER_COUNT),
+  }));
+}
 export const ENDING_SCREEN = 26;
 export const ORDER_INVITE = -3;
 export const ITEM_SELECTION = -1;

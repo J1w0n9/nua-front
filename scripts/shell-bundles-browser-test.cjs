@@ -40,7 +40,7 @@ async function run(browser,mobile){
  assert.match(await floor(1).getAttribute('aria-label'),/조개 5개/);assert.match(await floor(2).getAttribute('aria-label'),/조개 1개/);
  await broadDrag(2,spot(1),.85,.83);assert.match(await floor(1).getAttribute('aria-label'),/조개 6개/);
  await broadDrag(1,spot(3),.8,.82);assert.equal(await floor(1).count(),0);assert.match(await floor(3).getAttribute('aria-label'),/조개 6개/);
- await broadDrag(3,page.getByRole('button',{name:'게임 선택으로 돌아가기',exact:true}));assert.match(await floor(3).getAttribute('aria-label'),/조개 6개/);
+ await broadDrag(3,page.getByRole('button',{name:'수족관 홈으로 돌아가기',exact:true}));assert.match(await floor(3).getAttribute('aria-label'),/조개 6개/);
  await broadDrag(3,page.getByTestId('shell-stock-shelf'));assert.equal(await floor(3).count(),0);assert.equal(await stock().count(),6);
  await take('shell',order.shell);
  assert.match(await basket().getAttribute('aria-label'),new RegExp(`조개 ${order.shell}개`));await deliver();await page.getByTestId('order-feedback-correct').waitFor();

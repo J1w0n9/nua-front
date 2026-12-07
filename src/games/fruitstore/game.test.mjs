@@ -1,9 +1,34 @@
 import test from 'node:test';
+import { aquariumStages } from './game.ts';
 import { useAquariumStore } from '../../store/useAquariumStore.ts';
 import assert from 'node:assert/strict';
 import { gameReducer as reduce, initialState, createInitialState, unlockedKinds, newlyUnlockedKind, CUSTOMER_COUNT, AQUARIUM_CUSTOMER_GOAL, ENDING_SCREEN, ORDER_INVITE, ITEM_SELECTION, SELECTION_CLOSE, ORDER_RETURN, customerIndexFor, DEFAULT_KINDS, emptyCounts, availablePack, SHELL_PACKS, stockPacks, packShells, orderFor, orderReviewState, challengeFor, orderDifficulty, completedOrdersFor, countItems, orderItems, ITEM_KINDS, itemKind, transitionDelay, ORDER_MOVE_MS, CUSTOMER_ENTER_MS, BASKET_MOVE_MS } from './game.ts';
 import { BASKET, FLOOR, floorSlotAt, containsPoint } from './interaction.ts';
 const advance = s => reduce(s, { type: 'advance', fromScreen: s.screen });
+test('aquarium home unlocks one stage per three customers and replays cleared stages from their beginning', () => {
+ for(let count=0;count<=15;count++) {
+  const stages=aquariumStages(count);
+  assert.equal(stages.length,5);
+  assert.equal(stages.filter(s=>s.unlocked).length,Math.min(5,1+Math.floor(count/3)));
+  for(const entry of stages) {
+   assert.equal(entry.completed,Math.max(0,Math.min(3,count-(entry.stage-1)*3)));
+   if(entry.completed===3)assert.equal(entry.startAt,(entry.stage-1)*3);
+   else if(entry.unlocked)assert.equal(entry.startAt,count);
+  }
+ }
+ assert.deepEqual(aquariumStages(NaN),aquariumStages(0));
+ assert.deepEqual(aquariumStages(99),aquariumStages(15));
+});
+test('paused stages retain order and learning task identity without resetting furthest progress', () => {
+ const store=useAquariumStore.getState(); store.reset();
+ const run={state:{...createInitialState(4),selected:[1,2],floor:[[3],[],[],[],[],[]]},taskId:'order-saved'};
+ store.remember(4,[]);store.saveRun(2,run);
+ store.saveRun(1,{state:createInitialState(),taskId:null});store.remember(1,[]);
+ assert.equal(useAquariumStore.getState().totalServed,4);
+ assert.deepEqual(useAquariumStore.getState().runs[2],run);
+ store.clearRun(1);assert.deepEqual(useAquariumStore.getState().runs[2],run);
+ store.reset();assert.deepEqual(useAquariumStore.getState().runs,{});
+});
 const arrive = s => Array.from({ length: 3 }).reduce(advance, s);
 const choose = (kinds = DEFAULT_KINDS, state = createInitialState(12)) => kinds.reduce((s, kind) => reduce(s, {type:'toggle-kind',kind}), arrive(state));
 const begin = (s, kinds) => Array.from({ length: 7 }).reduce(advance, reduce(choose(kinds,s), {type:'start'}));

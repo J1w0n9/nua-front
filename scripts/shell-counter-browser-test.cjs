@@ -52,7 +52,7 @@ async function run(browser, mobile) {
       assert.equal(await page.evaluate(() => window.__droppedArrivalTimers), Math.floor(cycle / 2) + 1);
       console.log(`PASS ${mobile ? 'touch' : 'mouse'} counter ${cycle + 1}: ${missedTimer ? 'missed timeout recovered' : 'normal transition'}`);
       if (cycle < 7) {
-        await drag(button('손님에게 건넬 봉지'), button('게임 선택으로 돌아가기'));
+        await drag(button('손님에게 건넬 봉지'), button('수족관 홈으로 돌아가기'));
         await button('봉지 담기 완료').waitFor();
       }
     }

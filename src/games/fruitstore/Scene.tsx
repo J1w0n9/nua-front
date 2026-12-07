@@ -30,7 +30,7 @@ export { Button } from './Button';
 
 export function Header({ state, onExit }: { state: State; onExit: () => void }) {
   return <>
-    <Button label="게임 선택으로 돌아가기" text="‹" x={10} y={28} w={54} h={54} onPress={onExit} />
+    <Button label="수족관 홈으로 돌아가기" text="‹" x={10} y={28} w={54} h={54} onPress={onExit} />
     <View style={[at(69, 28, 309, 49), styles.header]}>
       {Array.from({ length: CUSTOMER_COUNT }, (_, i) => <View key={i} style={{ opacity: i <= state.completed ? 1 : .24 }}><Character kind="customer" customerIndex={i} width={35} height={39} />{i < state.completed && <Text style={styles.check}>✓</Text>}</View>)}
       <View style={styles.divider} /><Coin size={33} /><Text testID="shellstore-coins" style={styles.coinCount}>{state.coins}</Text>
