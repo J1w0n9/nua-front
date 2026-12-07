@@ -9,7 +9,6 @@ import { GameText } from './GameText';
 import { GameBubble } from './GameBubble';
 import { BasketArt, SeaItem, Shell } from '@/games/fruitstore/PortraitArt';
 import { ITEMS_PER_KIND } from '@/games/fruitstore/game';
-import { FlowerRequest, ItemArt } from '@/games/daiso/ResultArt';
 import type { Game } from '@/games/types';
 import { BUBBLE_EXIT_MS, BUBBLE_EXIT_SPREAD } from '@/stage';
 
@@ -18,7 +17,6 @@ const LABELS: Record<string, string> = {
   repairman: '조각을 맞춰 물건을 고쳐요',
   mart: '글자 조각으로 상품 이름을 만들어요',
   fruitstore: '주문한 종류와 개수만큼 물봉지에 담아요',
-  daiso: '친구에게 필요한 물건을 골라요',
 };
 
 function Arrow({ size = 36 }: { size?: number }) {
@@ -42,7 +40,7 @@ function ActivityPicture({ game }: { game: string }) {
     <View style={{ flexDirection: 'row' }}><SeaItem kind="clownfish" size={52} /><SeaItem kind="fish" size={52} /></View>
     <Arrow /><BasketArt count={2} items={[2 * ITEMS_PER_KIND, 3 * ITEMS_PER_KIND]} width={118} height={90} showCount={false} />
   </>;
-  return <><ItemArt item="bucket" size={96} water /><Arrow /><FlowerRequest /></>;
+  return null;
 }
 
 export function HomeGameIntro({ games, onFinish }: { games: readonly Game[]; onFinish: () => void }) {

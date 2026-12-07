@@ -13,7 +13,7 @@ fs.mkdirSync(out, { recursive: true });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await page.goto(process.env.BASE_URL || 'http://localhost:8082');
-      for (const id of ['repairman', 'mart', 'fruitstore', 'daiso']) {
+      for (const id of ['repairman', 'mart', 'fruitstore']) {
         const slide = page.getByTestId(`home-intro-${id}`);
         await slide.waitFor();
         assert.equal(await page.getByRole('button', { name: '다음 게임', exact: true }).count(), 0);
@@ -34,7 +34,7 @@ fs.mkdirSync(out, { recursive: true });
       await page.getByTestId('selector-mascot').waitFor();
       assert.equal(await page.getByTestId('home-game-intro').count(), 0);
       assert.deepEqual(errors, []);
-      console.log(`PASS ${viewport.width}×${viewport.height}: four introductions, auto finish, game entry and no replay`);
+      console.log(`PASS ${viewport.width}×${viewport.height}: three introductions, auto finish, game entry and no replay`);
       await page.close();
     }
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
