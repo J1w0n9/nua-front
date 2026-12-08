@@ -4,6 +4,7 @@ import { Stack, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useStageRouter } from '@/hooks/useStageRouter';
 import { getGameReport, getReports, type GameOverview, type GameReport, type ReportStatus } from '@/api/reports';
+import { ITEM_NAMES, type ItemKind } from '@/games/fruitstore/game';
 import type { PlayGame } from '@/api/plays';
 import { FONT } from '@/theme';
 
@@ -30,6 +31,44 @@ function Badge({ status }: { status: ReportStatus | null }) {
 
 function Stat({ value, label }: { value: string | number; label: string }) {
   return <View style={styles.stat}><Text style={styles.statValue}>{value}</Text><Label soft>{label}</Label></View>;
+}
+
+const MART_STEPS = [['meaning', '뜻'], ['sound', '소리'], ['assemble', '조립']] as const;
+const itemName = (kind: string) => ITEM_NAMES[kind as ItemKind] ?? kind;
+
+function StuckView({ stuck }: { stuck: GameReport['stuck'] }) {
+  switch (stuck.game) {
+    case 'repairman':
+      if (!stuck.pieces.length) return <Label soft>확인이 필요한 단계가 없어요.</Label>;
+      return <>{stuck.pieces.map((piece) => <View key={`${piece.stage_key}-${piece.piece_key}`} style={styles.historyRow}>
+        <View style={{ flex: 1 }}>
+          <Label>{piece.stage_key}단계 / {piece.piece_label}</Label>
+          <Label soft>시도 {piece.attempts}회 / 잡고 있던 시간 {piece.hold_seconds}초 / 회전 {piece.rotations}회 / 뒤집기 {piece.flips}회</Label>
+        </View>
+        <Badge status={piece.status} />
+      </View>)}</>;
+    case 'mart':
+      if (!stuck.strips.length && !stuck.confused_pairs.length) return <Label soft>확인이 필요한 단어가 없어요.</Label>;
+      return <>
+        {stuck.strips.map((strip) => <View key={strip.word} style={styles.historyRow}>
+          <Label>{strip.word}</Label>
+          <View style={[styles.row, { flex: 1 }]}>{MART_STEPS.map(([key, label]) => <View key={key} style={styles.row}><Label soft>{label}</Label><Badge status={strip[key]} /></View>)}</View>
+          {strip.wrong_answer && <Label soft>만든 모양: {strip.wrong_answer}</Label>}
+        </View>)}
+        {stuck.confused_pairs.length > 0 && <Label>헷갈린 글자: {stuck.confused_pairs.map((pair) => `${pair.pair} ${pair.count}번`).join(', ')}</Label>}
+      </>;
+    case 'fruitstore':
+      if (!stuck.orders.length) return <Label soft>틀린 주문이 없어요.</Label>;
+      return <>
+        {stuck.orders.map((order, index) => <View key={index} style={styles.historyRow}>
+          <View style={{ flex: 1 }}>
+            <Label>{order.stage_key}단계: 주문 {order.ordered_total}개, 건넨 것 {order.delivered_total}개 ({order.error > 0 ? `${order.error}개 많음` : `${-order.error}개 적음`})</Label>
+            <Label soft>담은 묶음: {order.delivered_bundles.map((bundle) => `${itemName(bundle.kind)} ${bundle.count}개`).join(', ')}</Label>
+          </View>
+        </View>)}
+        {stuck.error_types.length > 0 && <Label>틀린 유형: {stuck.error_types.map((type) => `${type.label} ${type.count}번`).join(', ')}</Label>}
+      </>;
+  }
 }
 
 function GameReportView({ report }: { report: GameReport }) {
@@ -70,8 +109,8 @@ function GameReportView({ report }: { report: GameReport }) {
       </View>)}
     </View>)}
 
-    <Label large>막힌 곳 (원본 데이터)</Label>
-    <Text style={styles.code}>{JSON.stringify(report.stuck, null, 2)}</Text>
+    <Label large>막힌 곳</Label>
+    <StuckView stuck={report.stuck} />
 
     {report.strengths.length > 0 && <>
       <Label large>잘한 점</Label>
@@ -146,6 +185,5 @@ const styles = StyleSheet.create({
   statValue: { fontFamily: FONT, color: '#153D6A', fontSize: 28 },
   historyRow: { flexDirection: 'row', gap: 12, alignItems: 'center', borderTopWidth: 1, borderTopColor: '#CBE6EE', paddingTop: 10 },
   chip: { fontFamily: FONT, color: '#153D6A', backgroundColor: '#E8F1F5', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6, overflow: 'hidden' },
-  badge: { fontFamily: FONT, color: '#FFFFFF', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' },
-  code: { fontFamily: 'monospace', fontSize: 12, color: '#153D6A', backgroundColor: '#E8F1F5', borderRadius: 12, padding: 12 }
+  badge: { fontFamily: FONT, color: '#FFFFFF', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, overflow: 'hidden' }
 });

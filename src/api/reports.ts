@@ -33,6 +33,23 @@ export type ReportChart = {
   insufficient_data: boolean;
 };
 
+export type RepairmanStuck = {
+  game: 'repairman';
+  pieces: { stage_key: string; piece_key: string; piece_label: string; attempts: number; hold_seconds: number; rotations: number; flips: number; status: ReportStatus }[];
+};
+
+export type MartStuck = {
+  game: 'mart';
+  strips: { corner: string; word: string; meaning: ReportStatus | null; sound: ReportStatus | null; assemble: ReportStatus | null; wrong_answer: string | null }[];
+  confused_pairs: { pair: string; count: number }[];
+};
+
+export type FruitstoreStuck = {
+  game: 'fruitstore';
+  orders: { stage_key: string; ordered_total: number; delivered_bundles: { kind: string; count: number }[]; delivered_total: number; error: number }[];
+  error_types: { type: string; label: string; count: number }[];
+};
+
 export type GameReport = {
   game: PlayGame;
   title: string;
@@ -46,7 +63,7 @@ export type GameReport = {
   ladder: { key: string; title: string; state: string }[] | null;
   corners: { corner: string; title: string; recovered: number; total: number }[] | null;
   stages: ReportStage[];
-  stuck: Record<string, unknown> & { game: PlayGame };
+  stuck: RepairmanStuck | MartStuck | FruitstoreStuck;
   charts: ReportChart[];
   strengths: string[];
   cause: string | null;
