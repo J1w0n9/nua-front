@@ -65,8 +65,12 @@ export default function MartStageScreen() {
   useEffect(() => {
     if (word && activeWord !== word) {
       startStage(word);
+    } else if (word) {
+      useMartStore.getState().resumePlay();
     }
   }, [word, activeWord, startStage]);
+
+  useEffect(() => () => useMartStore.getState().leaveStage(), []);
 
   if (!word || !row) return null;
 

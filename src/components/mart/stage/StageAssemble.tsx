@@ -1,6 +1,6 @@
 import { useMartStore } from '@/store/useMartStore';
 import { logLearningCheck, logLearningAction } from '@/store/useLearningStore';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import type { MartJamoSlot, MartSyllableSlots } from '@/data/martWords';
 import { getMartWordImage } from '@/data/martWordImages';
@@ -109,6 +109,8 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
     return shuffle([...needed, distractor]);
   });
   const [showIncorrect, setShowIncorrect] = useState(false);
+  // Slots kept after a retry were already right, so only the slots filled in this round count as new attempts.
+  const keptSlots = useRef<ReadonlySet<string>>(new Set());
 
   function handleTilePress(tileIndex: number, jamo: string) {
     const nextEmpty = blankSlots.find((slot) => filled[slotKey(slot)] === undefined);
@@ -123,6 +125,13 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
     if (!isComplete) return;
 
     const allCorrect = blankSlots.every((slot) => nextFilled[slotKey(slot)] === slot.jamo);
+    const play = useMartStore.getState().play;
+    blankSlots.forEach((slot, index) => {
+      const key = slotKey(slot);
+      if (keptSlots.current.has(key)) return;
+      const chosen = nextFilled[key];
+      play?.attempt(`assemble:${index}`, chosen === slot.jamo, { step: 'assemble', chosen, expected: slot.jamo, slot: index });
+    });
     logLearningCheck(useMartStore.getState().taskId, { skill: `자음과 모음 조립: ${word}`, correct: allCorrect, ...(allCorrect ? { key: 'assemble-correct' } : {}) });
     if (allCorrect) {
       onCorrect();
@@ -143,6 +152,7 @@ export function StageAssemble({ word, syllables, onCorrect }: StageAssembleProps
         returnedTiles.push(filled[key]);
       }
     });
+    keptSlots.current = new Set(Object.keys(correctedFilled));
     setFilled(correctedFilled);
     setBank((current) => shuffle([...current, ...returnedTiles]));
     setShowIncorrect(false);

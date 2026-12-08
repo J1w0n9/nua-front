@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { beginLearningTask, logLearningCheck, logLearningAction, completeLearningTask } from './useLearningStore';
 
+import { startPlay, type PlayRecorder } from '@/api/plays';
+
 import { findStage, initialPieces, STAGES } from '@/games/repairman/game/stages';
 
 type RepairmanState = {
@@ -12,13 +14,19 @@ type RepairmanState = {
   flipped: Record<string, boolean>;
   snaps: number;
   misses: number;
+  play: PlayRecorder<'repairman'> | null;
+  grabbedAt: Record<string, number>;
+  rotations: Record<string, number>;
+  flips: Record<string, number>;
   openStage: (stageId: number) => void;
   reset: () => void;
   snap: (id: string) => void;
   unsnap: (id: string) => void;
   rotate: (id: string) => void;
   flip: (id: string) => void;
-  miss: () => void;
+  miss: (id: string) => void;
+  grab: (id: string) => void;
+  leave: () => void;
 };
 
 function createSession(stageId: number) {
@@ -33,7 +41,18 @@ function createSession(stageId: number) {
     flipped[piece.id] = piece.initialFlipped;
   }
 
-  return { stageId, placed, turns, flipped, snaps: 0, misses: 0 };
+  return { stageId, placed, turns, flipped, snaps: 0, misses: 0, grabbedAt: {}, rotations: {}, flips: {} };
+}
+
+// Each drop is one attempt at that piece; rotations and flips count since the piece's previous drop.
+function recordDrop(state: RepairmanState, id: string, correct: boolean) {
+  state.play?.attempt(id, correct, {
+    piece_label: id,
+    hold_ms: state.grabbedAt[id] ? Date.now() - state.grabbedAt[id] : 0,
+    rotations: state.rotations[id] ?? 0,
+    flips: state.flips[id] ?? 0
+  });
+  return { rotations: { ...state.rotations, [id]: 0 }, flips: { ...state.flips, [id]: 0 } };
 }
 
 function begin(stageId: number) {
@@ -45,12 +64,17 @@ export const useRepairmanStore = create<RepairmanState>((set, get) => ({
   ...createSession(STAGES[0].id),
   taskId: null,
   rewarded: false,
-  openStage: (stageId) => set({ ...createSession(stageId), taskId: begin(stageId), rewarded: false }),
+  play: null,
+  openStage: (stageId) => {
+    get().play?.finish(false);
+    set({ ...createSession(stageId), taskId: begin(stageId), rewarded: false, play: startPlay('repairman', String(stageId)) });
+  },
   reset: () => {
     const state = get();
+    state.play?.finish(false);
     const taskId = state.rewarded || !state.taskId ? begin(state.stageId) : state.taskId;
     if (!state.rewarded) logLearningAction(taskId, 'retry');
-    set({ ...createSession(state.stageId), taskId, rewarded: false });
+    set({ ...createSession(state.stageId), taskId, rewarded: false, play: startPlay('repairman', String(state.stageId)) });
   },
   snap: (id) => {
     const state = get();
@@ -59,19 +83,27 @@ export const useRepairmanStore = create<RepairmanState>((set, get) => ({
     logLearningCheck(state.taskId, { skill: '조각 놓기', correct: true, key: `piece-${id}` });
     const complete = Object.values(placed).every(Boolean);
     if (complete && !state.rewarded) completeLearningTask(state.taskId);
-    set({ placed, snaps: state.snaps + 1, rewarded: state.rewarded || complete });
+    const counters = recordDrop(state, id, true);
+    if (complete) state.play?.finish(true);
+    set({ ...counters, placed, snaps: state.snaps + 1, rewarded: state.rewarded || complete });
   },
   unsnap: (id) => set(state => ({ placed: { ...state.placed, [id]: false }, snaps: Math.max(0, state.snaps - 1) })),
   rotate: (id) => {
     logLearningAction(get().taskId, 'rotate');
-    set(state => ({ turns: { ...state.turns, [id]: (state.turns[id] + 1) % 4 } }));
+    set(state => ({ turns: { ...state.turns, [id]: (state.turns[id] + 1) % 4 }, rotations: { ...state.rotations, [id]: (state.rotations[id] ?? 0) + 1 } }));
   },
   flip: (id) => {
     logLearningAction(get().taskId, 'flip');
-    set(state => ({ flipped: { ...state.flipped, [id]: !state.flipped[id] } }));
+    set(state => ({ flipped: { ...state.flipped, [id]: !state.flipped[id] }, flips: { ...state.flips, [id]: (state.flips[id] ?? 0) + 1 } }));
   },
-  miss: () => {
-    logLearningCheck(get().taskId, { skill: '조각 놓기', correct: false });
-    set(state => ({ misses: state.misses + 1 }));
+  miss: (id) => {
+    const state = get();
+    logLearningCheck(state.taskId, { skill: '조각 놓기', correct: false });
+    set({ ...recordDrop(state, id, false), misses: state.misses + 1 });
+  },
+  grab: (id) => set(state => ({ grabbedAt: { ...state.grabbedAt, [id]: Date.now() } })),
+  leave: () => {
+    get().play?.finish(false);
+    set({ play: null });
   },
 }));

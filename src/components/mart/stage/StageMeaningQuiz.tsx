@@ -26,6 +26,7 @@ export function StageMeaningQuiz({ word, options, onCorrect }: StageMeaningQuizP
   function handleSelect(option: string) {
     if (solved || wrongOptions.has(option)) return;
     logLearningCheck(useMartStore.getState().taskId, { skill: `그림과 단어 연결: ${word}`, correct: option === word, key: option === word ? `${word}-StageMeaningQuiz-correct` : undefined });
+    useMartStore.getState().play?.attempt('meaning', option === word, { step: 'meaning', chosen: option, expected: word });
     if (option === word) {
       setSolved(true);
       onCorrect();

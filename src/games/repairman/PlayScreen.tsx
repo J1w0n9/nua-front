@@ -71,6 +71,8 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
   const flip = useRepairmanStore((state) => state.flip);
   const miss = useRepairmanStore((state) => state.miss);
   const reset = useRepairmanStore((state) => state.reset);
+  const grab = useRepairmanStore((state) => state.grab);
+  const leave = useRepairmanStore((state) => state.leave);
 
   useEffect(() => {
     if (storedStage !== stageId || !useRepairmanStore.getState().taskId) {
@@ -299,7 +301,7 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
         releaseBody(world, piece.id, centerX, centerY);
       }
 
-      miss();
+      miss(piece.id);
     },
     [flipped, miss, pieces, placed, snap, stage.flip, stage.rotate, turns]
   );
@@ -356,13 +358,14 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
       const startX = Math.min(size.width - halfWidth - 2, Math.max(halfWidth + 2, x));
       const startY = Math.min(size.height - halfHeight - 2, Math.max(halfHeight + 2, y));
 
+      grab(pieces[index].id);
       activeIndex.value = index;
       grabDX.value = startX - values[index * 4];
       grabDY.value = startY - values[index * 4 + 1];
       touchX.value = startX;
       touchY.value = startY;
     },
-    [activeIndex, grabDX, grabDY, placedFlags, readGeometry, shapes, size.height, size.width, sizes, touchX, touchY]
+    [activeIndex, grab, grabDX, grabDY, pieces, placedFlags, readGeometry, shapes, size.height, size.width, sizes, touchX, touchY]
   );
 
   const tapAt = useCallback(
@@ -447,7 +450,7 @@ function PlayRound({ stageId, onExit, onRestart }: PlayScreenProps & { onRestart
       <View pointerEvents="none" style={{ position: 'absolute', left: 8 * scale, bottom: 24 * scale }}><GameCharacter game="repairman" width={Math.min(windowWidth * .19, 270 * scale)} height={340 * scale} /></View>
 
       <SafeAreaView className="flex-1" edges={['top', 'bottom']}>
-        <WorkshopHeader title={`${stage.id}. ${puzzle.stageName}`} scale={scale} onExit={onExit} onReset={() => { reset(); onRestart(); }} />
+        <WorkshopHeader title={`${stage.id}. ${puzzle.stageName}`} scale={scale} onExit={() => { leave(); onExit(); }} onReset={() => { reset(); onRestart(); }} />
 
       <View className="flex-1 items-center justify-center" style={{ flexDirection: 'row', gap: 16 * scale, paddingHorizontal: 16 * scale }}>
         <GestureDetector gesture={gesture}>

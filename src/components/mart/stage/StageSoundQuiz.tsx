@@ -30,6 +30,7 @@ export function StageSoundQuiz({ word, options, onCorrect }: StageSoundQuizProps
   function handleSelect(option: string) {
     if (solved || wrongOptions.has(option)) return;
     logLearningCheck(useMartStore.getState().taskId, { skill: `소리와 단어 연결: ${word}`, correct: option === word, key: option === word ? `${word}-StageSoundQuiz-correct` : undefined });
+    useMartStore.getState().play?.attempt('sound', option === word, { step: 'sound', chosen: option, expected: word });
     if (option === word) {
       setSolved(true);
       onCorrect();

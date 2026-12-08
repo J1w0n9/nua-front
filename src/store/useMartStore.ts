@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import { beginLearningTask, completeLearningTask } from './useLearningStore';
+import { startPlay, type PlayRecorder } from '@/api/plays';
 import { MART_CORNER_ORDER, MART_STAGE_STEPS } from '@/enums';
 import type { MartCornerId, MartStageStep, MartWordStatus } from '@/enums';
 import { getWordCorner, isCornerCompleted, MART_UNLOCK_ALL } from '@/data/martWords';
 
 interface MartState {
   taskId: string | null;
+  play: PlayRecorder<'mart'> | null;
   cornerStatus: Record<MartCornerId, MartWordStatus>;
   completedWords: ReadonlySet<string>;
   activeWord: string | null;
@@ -14,6 +16,8 @@ interface MartState {
   advanceStep: () => void;
   goBackStep: () => void;
   completeStage: () => void;
+  resumePlay: () => void;
+  leaveStage: () => void;
 }
 
 const INITIAL_CORNER_STATUS: Record<MartCornerId, MartWordStatus> = {
@@ -27,9 +31,24 @@ export const useMartStore = create<MartState>((set, get) => ({
   completedWords: new Set(),
   activeWord: null,
   taskId: null,
+  play: null,
   stageStep: 'meetWord',
 
-  startStage: (word) => set({ activeWord: word, stageStep: 'meetWord', taskId: beginLearningTask('mart', word, `마트 ${word}`) }),
+  startStage: (word) => {
+    get().play?.finish(false);
+    set({ activeWord: word, stageStep: 'meetWord', taskId: beginLearningTask('mart', word, `마트 ${word}`), play: startPlay('mart', word) });
+  },
+
+  // Coming back to an unfinished word keeps its step, so a new play starts from there.
+  resumePlay: () => {
+    const { activeWord, play } = get();
+    if (activeWord && !play) set({ play: startPlay('mart', activeWord) });
+  },
+
+  leaveStage: () => {
+    get().play?.finish(false);
+    set({ play: null });
+  },
 
   advanceStep: () => {
     const { stageStep } = get();
@@ -52,6 +71,7 @@ export const useMartStore = create<MartState>((set, get) => ({
     if (!activeWord) return;
 
     completeLearningTask(get().taskId);
+    get().play?.finish(true);
     const nextCompleted = new Set(completedWords);
     nextCompleted.add(activeWord);
 
@@ -67,6 +87,6 @@ export const useMartStore = create<MartState>((set, get) => ({
       }
     }
 
-    set({ completedWords: nextCompleted, cornerStatus: nextCornerStatus });
+    set({ completedWords: nextCompleted, cornerStatus: nextCornerStatus, play: null });
   },
 }));
