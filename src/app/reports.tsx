@@ -58,7 +58,7 @@ function ReportDetails({ report }: { report: LearningReport }) {
 }
 
 export default function ReportsScreen() {
-  const { back } = useStageRouter();
+  const { back, go } = useStageRouter();
   const data = useLearningStore(s => s.data);
   const saving = useLearningStore(s => s.pending > 0);
   const saveError = useLearningStore(s => s.error);
@@ -100,6 +100,7 @@ export default function ReportsScreen() {
           <View style={[styles.row, { justifyContent: 'space-between' }]}>
             <Action secondary onPress={back}>← 홈으로</Action>
             {unlocked && <Action secondary onPress={lock}>보호자 화면 잠그기</Action>}
+            {unlocked && <Action secondary onPress={() => go('/server-reports')}>서버 리포트</Action>}
           </View>
           {!unlocked ? <View style={[styles.panel, { maxWidth: 520, width: '100%', alignSelf: 'center', alignItems: 'center' }]}>
             <Image source={GAME_CHARACTERS.mart} resizeMode="contain" style={{ width: 130, height: 155 }} />
